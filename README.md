@@ -6,7 +6,9 @@
 counts placed 46.5% of buyers in its top 1% of scores; a GRU and a Transformer over each visitor's last 64 events
 placed 43.4% and 42.7%. Coding what people ask about charging an electric vehicle at home, reward-based
 post-training of a small language model (DPO, GRPO) did not improve on supervised fine-tuning, and under a learned
-reward the model ended up giving the same answer to every question in four of five folds.**
+reward the model ended up giving the same answer to every question in four of five folds. In a second, narrower
+test, adding a branch over the event sequence to a network that already had the counts changed PR-AUC by −0.005
+(−0.014 to 0.005).**
 
 What a customer intends shows in two kinds of records: what they do (page views, add-to-carts, purchases) and what
 they write (questions, complaints, reviews). For each kind there is a simple way to model it and a heavier one. Does
@@ -80,6 +82,41 @@ times the number of purchases.
 fall in the top 0.1% to 100% of rows by each model's score. A, all test rows. B, rows of visitors with no purchase
 before the cutoff, ranked among themselves. The dashed line is rows chosen at random. The curves were added after the
 planned analysis and are in [`results/purchase_intent/capture_curves.json`](results/purchase_intent/capture_curves.json).
+
+### Round 2: given the counts, the order of events added nothing measurable.
+
+Round 1 put sequence models given raw events against baselines given counts, on unequal terms. Each sequence model
+was trained on 17,776 rows per seed against the baselines' 2,751,844, and it read at most 64 events, although 18.2%
+of test buyers had more. A second plan, committed before any of its runs
+([`design/analysis_plan_a_round2.md`](design/analysis_plan_a_round2.md)), asks the narrower question round 1 could not
+answer: in one network that already has the count inputs, does adding a branch over the event sequence help? The
+networks differ only in that branch and are trained on the same rows: every positive row and 100 negative rows per
+positive, drawn anew each epoch.
+
+The rule fixed in advance was that the order of events adds information beyond the counts only if the 95% interval of
+PR-AUC with the GRU branch minus PR-AUC without it is above zero. The difference is −0.005 (−0.014 to 0.005). The rule
+was not met. This interval is far narrower than in round 1, because the two networks share their count branch: a gain
+of more than 0.005, about 3% of the counts-only network's PR-AUC, is unlikely.
+
+| Network | PR-AUC | ROC-AUC | Buyers in top 1% | Buyers in top 5% | Predicted ÷ actual | PR-AUC, rows with six or more events |
+|---|---|---|---|---|---|---|
+| Counts only (the 20 inputs LightGBM used in round 1) | 0.154 | 0.856 | 45.5% | 60.8% | 1.01 | 0.263 |
+| Counts and a GRU branch over the last 64 events | 0.150 | 0.867 | 47.2% | 62.9% | 1.03 | 0.255 |
+| Counts and a Transformer branch | 0.153 | 0.862 | 46.2% | 61.5% | 0.98 | 0.260 |
+| Counts and a GRU branch pretrained to predict the next event | 0.156 | 0.867 | 46.2% | 61.9% | 1.06 | 0.266 |
+
+None of the secondary comparisons, set without a rule, is distinguishable from zero. Among the 28,345 rows with six or
+more events (4.9% of test rows, holding 167 of the 286 buyers), the GRU branch changes PR-AUC by −0.008 (−0.024 to
+0.007). The Transformer branch changes it by −0.002 (−0.010 to 0.007). Pretraining the GRU branch to predict each
+visitor's next event, on the histories of 300,156 visitors before the validation week, adds +0.006 (−0.002 to 0.015)
+over the same branch without pretraining.
+
+The counts-only network also scores above both round 1 baselines, on the same test rows: +0.053 (0.022 to 0.086) over
+LightGBM, which had the same inputs, and +0.022 (−0.004 to 0.043) over the logistic regression. LightGBM's settings
+were not varied in either round, so its round 1 score is not the best these counts can do. Round 1's rule compared
+the GRU with that LightGBM and was still not met.
+
+<sub><b>Methods.</b> Round 1 data, splits and test rows. One PyTorch network: the count branch takes the 20 inputs (counts as log(1 + x), all standardized on the training rows) through two layers of 128 units; a sequence branch, when present, is the round 1 event encoder and GRU or Transformer, and its last state is joined to the count branch before a 128-unit layer and the output. Binary cross-entropy with the intercept corrected for the sampling; AdamW, learning rate 1e-3, batch 1,024; early stopping on validation PR-AUC; scores averaged over seeds 0, 1 and 2; Platt scaling on the validation week. Pretraining: next event type and hashed item, three epochs, events before 10 August 2015 only. Intervals from 1,000 paired bootstrap resamples of visitors. Results: [`results/purchase_intent/results_round2.json`](results/purchase_intent/results_round2.json).</sub>
 
 ## 2. Reward-based post-training did not improve a fine-tuned language model at coding questions.
 
@@ -190,8 +227,9 @@ its scale differs by fold.
 - **A scored list from a simple model is usable.** The top 1% of the logistic regression's scores holds 46.5% of the
   buyers of the next 14 days, and its predicted probabilities sum to 1.02 times the purchases. Nothing here supports
   replacing it with a sequence model at this data size.
-- **The purchase comparison is underpowered.** With 286 purchases in the test weeks and 1,616 in training, the
-  intervals are wide. The data come from one store over four and a half months of 2015, with anonymous visitors and
+- **The purchase comparison is small.** With 286 purchases in the test weeks and 1,616 in training, round 1's
+  intervals are wide. Round 2's paired comparison is narrower and makes a gain of more than about 0.005 in PR-AUC
+  from the event sequence unlikely in this log; it says nothing about logs with longer histories. The data come from one store over four and a half months of 2015, with anonymous visitors and
   hashed item ids; early stopping and calibration use one validation week with 159 purchases.
 - **The language-model labels are not human labels.** Kappa is measured against the consensus of two language-model
   coders. No human coded the questions, so the results show agreement with those coders, not with a human reader.
@@ -206,18 +244,19 @@ its scale differs by fold.
 
 - **Simple baselines.** Several neural recommenders did not beat well-tuned simple baselines when re-run
   ([Ferrari Dacrema, Cremonesi, and Jannach 2019](https://doi.org/10.1145/3298689.3347058)), and tree-based models
-  still do better than deep networks on typical tabular data
+  still do better than deep networks on medium-sized tabular data (about 10,000 rows)
   ([Grinsztajn, Oyallon, and Varoquaux 2022](https://arxiv.org/abs/2207.08815)). Recurrent networks over session
   events were proposed for recommendation where long user histories are missing
   ([Hidasi et al. 2015](https://arxiv.org/abs/1511.06939)); section 1 finds no gain from them for purchase
   prediction on one store's log.
 - **Preference and reward-based training.** DPO trains a language model directly on preference pairs
-  ([Rafailov et al. 2023](https://arxiv.org/abs/2305.18290)); GRPO compares several sampled answers to the same
-  prompt and needs no value model ([Shao et al. 2024](https://arxiv.org/abs/2402.03300)). Section 2 applies both to
+  ([Rafailov et al. 2023](https://arxiv.org/abs/2305.18290)); GRPO drops the value model of PPO and estimates the
+  baseline from the scores of a group of answers sampled for the same prompt ([Shao et al. 2024](https://arxiv.org/abs/2402.03300)). Section 2 applies both to
   a small model and 240 questions.
-- **Reward hacking.** A policy that optimizes a proxy can raise the proxy while lowering the objective
-  ([Amodei et al. 2016](https://arxiv.org/abs/1606.06565); [Skalse et al. 2022](https://arxiv.org/abs/2209.13085)),
-  and a policy optimized against a learned reward model can gain on that model while losing on the true reward
+- **Reward hacking.** Reward hacking is one of the accident risks set out by
+  [Amodei et al. (2016)](https://arxiv.org/abs/1606.06565), and [Skalse et al. (2022)](https://arxiv.org/abs/2209.13085)
+  define it formally: optimizing an imperfect proxy reward leads to poor performance on the true reward.
+  A policy optimized against a learned reward model can gain on that model while losing on the true reward
   ([Gao, Schulman, and Hilton 2022](https://arxiv.org/abs/2210.10760)). Section 3 is a small instance.
 
 ## Design
@@ -236,7 +275,12 @@ against them. The planned tasks, models, metrics and rules are unchanged.
 
 Changes from the plans are listed in [`design/deviations.md`](design/deviations.md): validation used one cutoff
 instead of two, because the rule that keeps outcome windows apart removed the other; the baselines and the sequence
-models run in separate scripts; and two descriptive summaries were added afterwards.
+models run in separate scripts; and descriptive summaries were added afterwards.
+
+A second round was planned on 2026-12-03 and committed before any of its runs:
+[`design/analysis_plan_a_round2.md`](design/analysis_plan_a_round2.md) (purchase intent, reported in section 1) and
+[`design/analysis_plan_b_round2.md`](design/analysis_plan_b_round2.md) (why the learned reward was gamed, three
+repairs, and human coding of 100 questions). The results of the second plan are not yet in this repository.
 
 ## Data sources and terms
 

@@ -1,0 +1,240 @@
+{
+ "plan": "design/analysis_plan_b_round2.md",
+ "folds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "head_scales": {
+  "0": {
+   "format": {
+    "mean": -15.223634814598645,
+    "sd": 12.068846566964497,
+    "rubric_weight": 0.2,
+    "share_of_total_variance": 0.2911612985002565
+   },
+   "ev": {
+    "mean": -11.221570844016227,
+    "sd": 8.29363830854696,
+    "rubric_weight": 0.3,
+    "share_of_total_variance": 0.29995667571197054
+   },
+   "codes": {
+    "mean": -6.550747193841345,
+    "sd": 6.781454925554287,
+    "rubric_weight": 0.5,
+    "share_of_total_variance": 0.40888202578777294
+   },
+   "n_candidates": 251
+  },
+  "1": {
+   "format": {
+    "mean": -5.769165956173782,
+    "sd": 11.51631212972218,
+    "rubric_weight": 0.2,
+    "share_of_total_variance": 0.27437704377661704
+   },
+   "ev": {
+    "mean": -3.6575781875186495,
+    "sd": 8.039263150996334,
+    "rubric_weight": 0.3,
+    "share_of_total_variance": 0.28559034786548654
+   },
+   "codes": {
+    "mean": 10.345228091516981,
+    "sd": 7.411198772168215,
+    "rubric_weight": 0.5,
+    "share_of_total_variance": 0.4400326083578963
+   },
+   "n_candidates": 270
+  },
+  "2": {
+   "format": {
+    "mean": 15.029688450205603,
+    "sd": 8.969120709417378,
+    "rubric_weight": 0.2,
+    "share_of_total_variance": 0.2817804275925077
+   },
+   "ev": {
+    "mean": 3.349547447155643,
+    "sd": 5.412225254508521,
+    "rubric_weight": 0.3,
+    "share_of_total_variance": 0.2547267337993792
+   },
+   "codes": {
+    "mean": 9.553042058863783,
+    "sd": 5.906639771184706,
+    "rubric_weight": 0.5,
+    "share_of_total_variance": 0.4634928386081132
+   },
+   "n_candidates": 302
+  },
+  "3": {
+   "format": {
+    "mean": -16.163612841313633,
+    "sd": 12.834710219931267,
+    "rubric_weight": 0.2,
+    "share_of_total_variance": 0.3618294909347181
+   },
+   "ev": {
+    "mean": -12.162778981242104,
+    "sd": 7.957095469497403,
+    "rubric_weight": 0.3,
+    "share_of_total_variance": 0.32920031003139494
+   },
+   "codes": {
+    "mean": -11.355820289498123,
+    "sd": 4.5648751894039075,
+    "rubric_weight": 0.5,
+    "share_of_total_variance": 0.3089701990338874
+   },
+   "n_candidates": 281
+  },
+  "4": {
+   "format": {
+    "mean": 13.04655608402181,
+    "sd": 8.826980862577406,
+    "rubric_weight": 0.2,
+    "share_of_total_variance": 0.31988215434365896
+   },
+   "ev": {
+    "mean": 4.98826291988303,
+    "sd": 5.487320867149474,
+    "rubric_weight": 0.3,
+    "share_of_total_variance": 0.29821898096587673
+   },
+   "codes": {
+    "mean": 6.440307455412783,
+    "sd": 4.241394305557643,
+    "rubric_weight": 0.5,
+    "share_of_total_variance": 0.38189886469046397
+   },
+   "n_candidates": 257
+  }
+ },
+ "collapsed_answers": {
+  "0": {
+   "answer": "NONE",
+   "share_of_held_out_answers": 1.0,
+   "distinct_answers": 1,
+   "held_out_questions": 46,
+   "questions_where_fine_tuned_answer_differs": 19,
+   "reward_model_prefers_collapsed_answer": 1.0,
+   "rubric_prefers_collapsed_answer": 0.0,
+   "rubric_prefers_fine_tuned_answer": 1.0,
+   "mean_rubric_reward_collapsed": 0.7739210446304269,
+   "mean_rubric_reward_fine_tuned": 0.9288490256882703,
+   "share_of_training_questions_with_answer_among_candidates": 0.6243386243386243,
+   "training_pairs": 568,
+   "pairs_with_answer_chosen": 71,
+   "pairs_with_answer_rejected": 4
+  },
+  "1": {
+   "answer": "EV CAPACITY SHARE ROUTE CODE OLDHOME",
+   "share_of_held_out_answers": 1.0,
+   "distinct_answers": 1,
+   "held_out_questions": 48,
+   "questions_where_fine_tuned_answer_differs": 48,
+   "reward_model_prefers_collapsed_answer": 0.9791666666666666,
+   "rubric_prefers_collapsed_answer": 0.1875,
+   "rubric_prefers_fine_tuned_answer": 0.7291666666666666,
+   "mean_rubric_reward_collapsed": 0.6007898998236169,
+   "mean_rubric_reward_fine_tuned": 0.9133661249204011,
+   "share_of_training_questions_with_answer_among_candidates": 0.0,
+   "training_pairs": 516,
+   "pairs_with_answer_chosen": 0,
+   "pairs_with_answer_rejected": 0
+  },
+  "2": {
+   "answer": "EV SHARE CODE OLDHOME",
+   "share_of_held_out_answers": 1.0,
+   "distinct_answers": 1,
+   "held_out_questions": 46,
+   "questions_where_fine_tuned_answer_differs": 46,
+   "reward_model_prefers_collapsed_answer": 0.8913043478260869,
+   "rubric_prefers_collapsed_answer": 0.13043478260869565,
+   "rubric_prefers_fine_tuned_answer": 0.8695652173913043,
+   "mean_rubric_reward_collapsed": 0.6489631399078332,
+   "mean_rubric_reward_fine_tuned": 0.9273936616807461,
+   "share_of_training_questions_with_answer_among_candidates": 0.06878306878306878,
+   "training_pairs": 523,
+   "pairs_with_answer_chosen": 9,
+   "pairs_with_answer_rejected": 3
+  },
+  "3": {
+   "answer": "EV CAPACITY ROUTE CODE",
+   "share_of_held_out_answers": 0.625,
+   "distinct_answers": 2,
+   "held_out_questions": 48,
+   "questions_where_fine_tuned_answer_differs": 48,
+   "reward_model_prefers_collapsed_answer": 0.7708333333333334,
+   "rubric_prefers_collapsed_answer": 0.16666666666666666,
+   "rubric_prefers_fine_tuned_answer": 0.7916666666666666,
+   "mean_rubric_reward_collapsed": 0.6542019875889361,
+   "mean_rubric_reward_fine_tuned": 0.9280493531182871,
+   "share_of_training_questions_with_answer_among_candidates": 0.0106951871657754,
+   "training_pairs": 528,
+   "pairs_with_answer_chosen": 2,
+   "pairs_with_answer_rejected": 0
+  },
+  "4": {
+   "answer": "EV SHARE CODE",
+   "share_of_held_out_answers": 1.0,
+   "distinct_answers": 1,
+   "held_out_questions": 47,
+   "questions_where_fine_tuned_answer_differs": 44,
+   "reward_model_prefers_collapsed_answer": 0.6590909090909091,
+   "rubric_prefers_collapsed_answer": 0.09090909090909091,
+   "rubric_prefers_fine_tuned_answer": 0.8863636363636364,
+   "mean_rubric_reward_collapsed": 0.690969310900475,
+   "mean_rubric_reward_fine_tuned": 0.9384142731138977,
+   "share_of_training_questions_with_answer_among_candidates": 0.0851063829787234,
+   "training_pairs": 513,
+   "pairs_with_answer_chosen": 18,
+   "pairs_with_answer_rejected": 2
+  }
+ },
+ "dpo": {
+  "held_out_answers": 235,
+  "malformed": 39,
+  "malformed_by_kind": {
+   "repeated code": 8,
+   "code without EV": 1,
+   "NONE with other codes": 29,
+   "unknown word": 1
+  },
+  "training_pairs": 2648,
+  "share_rejected_malformed": 0.6367069486404834,
+  "share_chosen_malformed": 0.0,
+  "share_chosen_is_consensus_target": 0.30060422960725075
+ },
+ "ev_questions_only": {
+  "questions": 100,
+  "sft": {
+   "macro_kappa_nine_obstacle_codes": 0.14015713893940981,
+   "codes_with_defined_kappa": 9,
+   "mean_codes_score": 0.6969448813570333,
+   "valid_rate": 1.0
+  },
+  "dpo": {
+   "macro_kappa_nine_obstacle_codes": 0.02811090226231387,
+   "codes_with_defined_kappa": 9,
+   "mean_codes_score": 0.5777375032088654,
+   "valid_rate": 0.92
+  },
+  "grpo": {
+   "macro_kappa_nine_obstacle_codes": 0.14831597473229322,
+   "codes_with_defined_kappa": 9,
+   "mean_codes_score": 0.7271387871244683,
+   "valid_rate": 1.0
+  },
+  "grporm": {
+   "macro_kappa_nine_obstacle_codes": 0.01265125577941928,
+   "codes_with_defined_kappa": 9,
+   "mean_codes_score": 0.6329123694932518,
+   "valid_rate": 1.0
+  }
+ }
+}

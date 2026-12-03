@@ -211,3 +211,28 @@ def test_capture_curves_match_the_reported_shares():
     everyone = [curves["all"][k][i] for k in A["models"]]
     has(f"the top 1% of those rows holds {pct(min(first))} to {pct(max(first))} of first-time\n"
         f"buyers, against {pct(min(everyone))} to {pct(max(everyone))} of all buyers")
+
+
+def test_purchase_intent_round2():
+    R2 = json.load(open(REPO / "results" / "purchase_intent" / "results_round2.json"))
+    m, d = R2["models"], R2["differences"]
+    names = {"m0_counts": "| Counts only (the 20 inputs LightGBM used in round 1) |",
+             "m1_gru": "| Counts and a GRU branch over the last 64 events |",
+             "m2_transformer": "| Counts and a Transformer branch |",
+             "m3_gru_pretrained": "| Counts and a GRU branch pretrained to predict the next event |"}
+    for k, name in names.items():
+        x = m[k]
+        has(f"{name} {f3(x['pr_auc'])} | {f3(x['roc_auc'])} | {pct(x['capture_top1pct'])} | "
+            f"{pct(x['capture_top5pct'])} | {x['pred_over_actual']:.2f} | {f3(x['pr_auc_six_or_more_events'])} |")
+    assert not R2["rule_met"]
+    has(f"The difference is {ci(d['m1_gru_minus_m0_counts__all'])}. The rule\nwas not met.")
+    six = R2["six_or_more_events"]
+    has(f"Among the {six['rows']:,} rows with six or\nmore events ({pct(six['rows'] / R2['n_test'])} of test rows, "
+        f"holding {six['buyers']} of the {R2['test_buyers']} buyers)")
+    for key in ("m1_gru_minus_m0_counts__six_or_more_events", "m2_transformer_minus_m0_counts__all",
+                "m3_gru_pretrained_minus_m1_gru__all", "m0_counts_minus_round1_lgbm__all",
+                "m0_counts_minus_round1_logit__all"):
+        assert ci(d[key]).replace(" ", "") in README.replace("\n", "").replace(" ", ""), key
+    assert f"{R2['info']['pretrain_sequences']:,} visitors" in README
+    secondary = [v for v in d.values() if v["role"] == "secondary"]
+    assert not any(v["above_zero"] for v in secondary)

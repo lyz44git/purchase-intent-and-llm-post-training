@@ -10,6 +10,14 @@
 ## Plan B
 1. The summary script was rerun without Python's -I flag (it blocked the local import). No change to computations.
 
+## Round 2 (plans committed on 2026-12-03, before any round 2 run)
+1. Plan A round 2: the round 1 snapshots, event arrays and baseline scores were reused from the round 1 run (copied,
+   not rebuilt). Pretraining (M3) reads the raw events file only to recover the visitor of each event; it checks
+   that the timestamps line up with the round 1 event arrays.
+2. Plan B round 2, part 3 says the author codes the 100 questions before looking at any round 2 output. The author
+   was shown the aggregate figures of part 1 (the diagnosis from round 1 outputs, no training) on 2026-12-03, before
+   coding. The part 2 arm results were withheld until coding was finished.
+
 ## Added after the registered analyses (descriptive, no rule attached)
 1. `llm_post_training/output_summary.py` counts the distinct answers each method gives on the held-out questions
    (`results/llm_post_training/output_summary.json`). Written on 2026-12-03 from the cached out-of-fold answers; no
