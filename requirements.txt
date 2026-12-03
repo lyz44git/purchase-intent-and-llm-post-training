@@ -6,6 +6,7 @@ scikit-learn==1.6.1
 scipy==1.15.3
 lightgbm==4.7.0
 pytest==8.3.4
+matplotlib==3.10.0
 transformers==5.10.2
 peft==0.21.3
 trl==1.18.0

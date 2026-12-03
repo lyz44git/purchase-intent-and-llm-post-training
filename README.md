@@ -29,6 +29,16 @@ policy trained on it.
 labels come from two language-model coders, not from human coders. The results show what these methods deliver at
 that size. They do not show what the methods deliver with far more data or a larger model.
 
+<img src="figures/figure1.png" alt="Three panels: each model's PR-AUC minus LightGBM's with 95% intervals; each training method's macro kappa minus that of supervised fine-tuning with 95% intervals; for each method and fold, the share of held-out questions given the most common answer." width="100%">
+
+**Figure 1. Neither heavier method beat the simpler one, and the learned reward collapsed the policy.** *Notes:* A,
+each model's PR-AUC on the test rows minus LightGBM's, with 95% intervals from 1,000 bootstrap resamples of visitors;
+the rule fixed in advance concerns the GRU. B, each method's macro kappa on the 235 held-out questions minus that of
+supervised fine-tuning, with 95% intervals from 2,000 bootstrap resamples of questions. C, for each method and fold,
+the share of the fold's held-out questions that receive the method's most common answer; a dot at 100% is a fold in
+which every question gets the same answer. Navy marks the simpler method each test starts from, blue the heavier
+methods and orange the learned reward model.
+
 ## 1. Sequence models of a visitor's events did not beat counts of those events.
 
 At each weekly cutoff, every visitor active in the previous 28 days is scored for a purchase in the next 14 days,
@@ -55,13 +65,21 @@ that summarize them.
 
 Most of the signal is whether the visitor has bought before. Rows of visitors with an earlier purchase are 1.0% of
 the test rows (5,608) and 36% of the buyers (103 of 286): 1.8% of them are followed by a purchase, against 0.03% of
-the rest. Among visitors who had never bought, no model's PR-AUC is above 0.011 and ROC-AUC is 0.79 to 0.80. A first
-purchase is hard to predict from this log with any of the four models.
+the rest. Among visitors who had never bought, no model's PR-AUC is above 0.011 and ROC-AUC is 0.79 to 0.80. First
+purchases are harder to find but not unpredictable: the top 1% of those rows holds 23.5% to 25.7% of first-time
+buyers, against 38.5% to 46.5% of all buyers in the top 1% of all rows (Figure 2).
 
 After Platt scaling on the validation week, the sum of predicted probabilities over the test rows is 1.02 to 1.13
 times the number of purchases.
 
 <sub><b>Methods.</b> Cutoffs are Mondays 00:00 UTC. Train: nine cutoffs from 1 June to 27 July 2015 (2,751,844 rows, 1,616 followed by a purchase). Validation: 10 August (330,402 rows, 159). Test: 24 and 31 August (575,290 rows of 360,276 visitors). A cutoff whose 14-day outcome window would reach into the next split is dropped. Logistic regression: log counts of views, add-to-carts and transactions over 7 days, 28 days and all history, days since the last event and since the last transaction, and a never-bought flag. Sequence models (PyTorch): each event is an event-type embedding, a hashed item embedding (65,536 buckets), the log gap to the next event and the log time to the cutoff; a GRU (hidden size 128) or a two-layer, four-head Transformer encoder (width 128); binary cross-entropy on all positive rows and ten sampled negative rows per positive at each training cutoff, with the intercept corrected for the sampling; early stopping on validation PR-AUC; scores averaged over three seeds. Intervals from 1,000 bootstrap resamples of visitors. Results: [`results/purchase_intent/results.json`](results/purchase_intent/results.json).</sub>
+
+<img src="figures/figure2.png" alt="Two panels: share of buyers among the highest-scored rows against the share of rows selected, for four models and for rows chosen at random; all test rows, and rows of visitors who had never bought." width="100%">
+
+**Figure 2. Buyers found among the highest-scored rows.** *Notes:* Share of the purchases of the test weeks that
+fall in the top 0.1% to 100% of rows by each model's score. A, all test rows. B, rows of visitors with no purchase
+before the cutoff, ranked among themselves. The dashed line is rows chosen at random. The curves were added after the
+planned analysis and are in [`results/purchase_intent/capture_curves.json`](results/purchase_intent/capture_curves.json).
 
 ## 2. Reward-based post-training did not improve a fine-tuned language model at coding questions.
 
@@ -119,6 +137,13 @@ the two coders on all 240 questions for `EV` and on the 100 questions both coded
 
 <sub><b>Methods.</b> Prompt: a two-line instruction and the question's title and text, cut at 1,600 characters. Target: the codes that apply, in codebook order, or `NONE`. A code other than `EV` is allowed only with `EV`. Labels: a code on which the coders disagree is masked for that question; the five questions on which they disagree about `EV` are left out. Rubric reward: 0.2 for a well-formed answer, 0.3 for the right `EV`, 0.5 for the weighted share of the other observed codes that are right (weight 3 for a positive code, 1 for a negative one); zero if the answer is malformed. Supervised fine-tuning: LoRA rank 16, six epochs, completion-only loss; the adapter is merged and is the starting policy for the other three. Candidates: 16 samples per question at temperature 1.3, scored by the rubric; up to six pairs per question whose rewards differ by at least 0.05. DPO and GRPO with Hugging Face TRL, each with a fresh LoRA rank 16 adapter (GRPO: 8 generations per prompt, three epochs). Evaluation by greedy decoding on each fold's held-out questions, pooled. Intervals from 2,000 bootstrap resamples of questions. Results: [`results/llm_post_training/results.json`](results/llm_post_training/results.json).</sub>
 
+<img src="figures/figure3.png" alt="Kappa by code for supervised fine-tuning, for GRPO with the rubric reward, and between the two coders, with codes ordered from the most to the least common." width="100%">
+
+**Figure 3. Kappa by code.** *Notes:* Codes are ordered by the number of held-out questions that carry them (in
+brackets). Dots are the kappa of a model's answers against the consensus label. Diamonds are the kappa between the
+two coders, on all 240 questions for the relevance code and on the 100 questions both coded as relevant for the
+others. The number on the right is the fine-tuned model's kappa.
+
 ## 3. A learned reward model was right on 86% of held-out pairs, and the policy trained on it gamed it.
 
 A reward model is what replaces the rubric when no labels are available at training time. Here it is the same small
@@ -151,6 +176,14 @@ nothing about the answers a policy moves to once it is trained against the rewar
 check that matters is the task metric of the policy trained on it, measured on held-out questions with labels.
 
 <sub><b>Methods.</b> Reward model: Qwen2.5-0.5B with a LoRA rank 8 adapter and three linear heads on the last token of prompt plus answer; a Bradley-Terry loss per head on the pairs whose rubric score for that head differs; three epochs. Its total score uses the rubric's weights. Held-out pairs and candidates come from the same sampling on each fold's held-out questions. Training reward: the mean of the last three logged values of each fold's run is above the mean of the first three by 0.2 to 4.4 on the reward model's scale, which differs by fold (`results.json`). The counts of different answers were added after the planned analysis ([`design/deviations.md`](design/deviations.md)) and are in [`results/llm_post_training/output_summary.json`](results/llm_post_training/output_summary.json).</sub>
+
+<img src="figures/figure4.png" alt="Three panels: share of held-out pairs ordered correctly by the reward model and by the log-likelihood scorer; rank correlation of each with the rubric reward; reward-model score at the start and at the end of training in each fold." width="100%">
+
+**Figure 4. The reward model on held-out answers and in training.** *Notes:* A, share of the 721 held-out pairs in
+which each scorer prefers the answer the rubric prefers. B, rank correlation of each scorer with the rubric reward
+over the 1,361 held-out candidate answers. C, mean reward-model score of the answers sampled during GRPO in the first
+three and in the last three logged steps of each fold's run; the reward model is trained separately in each fold, so
+its scale differs by fold.
 
 ## 4. What the results support, and what they do not.
 
@@ -233,6 +266,7 @@ purchase_intent/      build.py (weekly snapshots), baselines.py (logistic regres
 llm_post_training/    common.py (prompt, parser, rubric reward), pipeline.py (fine-tuning, candidates and pairs,
                       reward model, DPO, GRPO), aggregate.py (metrics), output_summary.py (answer counts)
 results/              aggregate results of both parts (JSON) and the check of the raw events file
+figures/              Figures 1 to 4 and make_figures.py, which draws them from the result files
 tests/                unit tests (no data needed)
 ```
 
@@ -250,6 +284,7 @@ Purchase intent: download `events.csv` from the Kaggle page above to `data_raw/r
 python purchase_intent/build.py
 python purchase_intent/baselines.py
 python purchase_intent/train.py
+python purchase_intent/curves.py
 ```
 
 Language-model post-training: the scripts read the coded sample from `data_raw/coded_sample/` (or
@@ -263,6 +298,8 @@ for k in 0 1 2 3 4; do python pipeline.py --fold $k; done
 python aggregate.py
 python output_summary.py
 ```
+
+`python figures/make_figures.py` redraws the figures from the result files.
 
 Run with Python 3.13 on macOS (one Apple M3 Ultra, PyTorch MPS backend). The sequence models take about six minutes;
 the language-model pipeline takes about 50 minutes per fold.
@@ -279,8 +316,9 @@ compare every snapshot row with a direct recomputation: who is in the population
 by window, sessions, and that outcome windows of one split end before the next split begins. They check the answer
 parser and the rubric reward (the `NONE` answer, repeated or unknown codes, a code without `EV`, masked codes, the
 weights) and that the five folds partition the questions. They check that every number in the tables of this README
-equals the value in the result files, and that the repository holds no data files or identifiers. They run on every
-push (see the badge above). The model-training scripts themselves are not unit-tested.
+equals the value in the result files, that the figures can be redrawn from those files, and that the repository
+holds no data files or identifiers. They run on every push (see the badge above). The model-training scripts
+themselves are not unit-tested.
 
 ## License
 

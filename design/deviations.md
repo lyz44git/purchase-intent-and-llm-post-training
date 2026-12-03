@@ -16,3 +16,6 @@
    model was rerun.
 2. In the README, the split of test rows by whether the visitor had bought before is computed from the first-purchase
    subgroup already in `results/purchase_intent/results.json`.
+3. `purchase_intent/curves.py` computes the share of buyers among the top-scored test rows at ten list lengths, over
+   all rows and over the rows of visitors who had never bought (`results/purchase_intent/capture_curves.json`).
+   Written on 2026-12-03 from the cached round 1 scores; no model was rerun.

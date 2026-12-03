@@ -191,3 +191,23 @@ def test_corpus_counts():
     rules = [r["rule"] for r in CORPUS["rules"]]
     assert sum(r.startswith("tag:") for r in rules) == 2 and sum(r.startswith("search:") for r in rules) == 8
     assert CORPUS["pulled_utc"].startswith("2026-11-13")
+
+
+def test_capture_curves_match_the_reported_shares():
+    curves = json.load(open(REPO / "results" / "purchase_intent" / "capture_curves.json"))
+    sh = curves["shares"]
+    for k, m in A["models"].items():
+        assert curves["all"][k][sh.index(0.01)] == m["capture_top1pct"]
+        assert curves["all"][k][sh.index(0.05)] == m["capture_top5pct"]
+    sub = A["first_purchase_subgroup"]
+    assert (curves["all"]["rows"], curves["all"]["buyers"]) == (A["n_test"], A["test_buyers"])
+    assert (curves["never_bought"]["rows"], curves["never_bought"]["buyers"]) == (sub["rows"], sub["buyers"])
+    for group in ("all", "never_bought"):
+        for k in A["models"]:
+            c = curves[group][k]
+            assert c == sorted(c) and c[-1] == 1.0
+    i = sh.index(0.01)
+    first = [curves["never_bought"][k][i] for k in A["models"]]
+    everyone = [curves["all"][k][i] for k in A["models"]]
+    has(f"the top 1% of those rows holds {pct(min(first))} to {pct(max(first))} of first-time\n"
+        f"buyers, against {pct(min(everyone))} to {pct(max(everyone))} of all buyers")
