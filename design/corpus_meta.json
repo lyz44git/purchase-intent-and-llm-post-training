@@ -1,0 +1,52 @@
+{
+ "pulled_utc": "2026-11-13T18:41:12Z",
+ "rules": [
+  {
+   "rule": "tag:electric-vehicle",
+   "n": 92
+  },
+  {
+   "rule": "tag:evse",
+   "n": 7
+  },
+  {
+   "rule": "search:EV charger",
+   "n": 157
+  },
+  {
+   "rule": "search:car charger",
+   "n": 124
+  },
+  {
+   "rule": "search:EVSE",
+   "n": 79
+  },
+  {
+   "rule": "search:electric vehicle",
+   "n": 67
+  },
+  {
+   "rule": "search:electric car",
+   "n": 180
+  },
+  {
+   "rule": "search:level 2 charger",
+   "n": 37
+  },
+  {
+   "rule": "search:Tesla charger",
+   "n": 53
+  },
+  {
+   "rule": "search:wall connector",
+   "n": 428
+  }
+ ],
+ "unique_questions": 898,
+ "sample": 300,
+ "development": 60,
+ "coding": 240,
+ "created_min": "2010-08-14",
+ "created_max": "2026-10-10",
+ "median_words": 196.0
+}

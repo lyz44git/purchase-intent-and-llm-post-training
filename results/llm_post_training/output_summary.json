@@ -1,0 +1,197 @@
+{
+ "folds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "per_fold": {
+  "0": {
+   "sft": {
+    "n": 46,
+    "distinct_answers": 8,
+    "most_common": "NONE",
+    "most_common_share": 0.5869565217391305,
+    "share_none": 0.5869565217391305
+   },
+   "dpo": {
+    "n": 46,
+    "distinct_answers": 1,
+    "most_common": "NONE",
+    "most_common_share": 1.0,
+    "share_none": 1.0
+   },
+   "grpo": {
+    "n": 46,
+    "distinct_answers": 7,
+    "most_common": "NONE",
+    "most_common_share": 0.6086956521739131,
+    "share_none": 0.6086956521739131
+   },
+   "grporm": {
+    "n": 46,
+    "distinct_answers": 1,
+    "most_common": "NONE",
+    "most_common_share": 1.0,
+    "share_none": 1.0
+   }
+  },
+  "1": {
+   "sft": {
+    "n": 48,
+    "distinct_answers": 6,
+    "most_common": "NONE",
+    "most_common_share": 0.6458333333333334,
+    "share_none": 0.6458333333333334
+   },
+   "dpo": {
+    "n": 48,
+    "distinct_answers": 13,
+    "most_common": "NONE",
+    "most_common_share": 0.3958333333333333,
+    "share_none": 0.3958333333333333
+   },
+   "grpo": {
+    "n": 48,
+    "distinct_answers": 6,
+    "most_common": "NONE",
+    "most_common_share": 0.625,
+    "share_none": 0.625
+   },
+   "grporm": {
+    "n": 48,
+    "distinct_answers": 1,
+    "most_common": "EV CAPACITY SHARE ROUTE CODE OLDHOME",
+    "most_common_share": 1.0,
+    "share_none": 0.0
+   }
+  },
+  "2": {
+   "sft": {
+    "n": 46,
+    "distinct_answers": 7,
+    "most_common": "NONE",
+    "most_common_share": 0.5434782608695652,
+    "share_none": 0.5434782608695652
+   },
+   "dpo": {
+    "n": 46,
+    "distinct_answers": 2,
+    "most_common": "EV ROUTE CODE COST",
+    "most_common_share": 0.6739130434782609,
+    "share_none": 0.0
+   },
+   "grpo": {
+    "n": 46,
+    "distinct_answers": 9,
+    "most_common": "NONE",
+    "most_common_share": 0.5434782608695652,
+    "share_none": 0.5434782608695652
+   },
+   "grporm": {
+    "n": 46,
+    "distinct_answers": 1,
+    "most_common": "EV SHARE CODE OLDHOME",
+    "most_common_share": 1.0,
+    "share_none": 0.0
+   }
+  },
+  "3": {
+   "sft": {
+    "n": 48,
+    "distinct_answers": 4,
+    "most_common": "NONE",
+    "most_common_share": 0.5833333333333334,
+    "share_none": 0.5833333333333334
+   },
+   "dpo": {
+    "n": 48,
+    "distinct_answers": 7,
+    "most_common": "NONE",
+    "most_common_share": 0.5833333333333334,
+    "share_none": 0.5833333333333334
+   },
+   "grpo": {
+    "n": 48,
+    "distinct_answers": 6,
+    "most_common": "NONE",
+    "most_common_share": 0.5833333333333334,
+    "share_none": 0.5833333333333334
+   },
+   "grporm": {
+    "n": 48,
+    "distinct_answers": 2,
+    "most_common": "EV CAPACITY ROUTE CODE",
+    "most_common_share": 0.625,
+    "share_none": 0.375
+   }
+  },
+  "4": {
+   "sft": {
+    "n": 47,
+    "distinct_answers": 7,
+    "most_common": "NONE",
+    "most_common_share": 0.5531914893617021,
+    "share_none": 0.5531914893617021
+   },
+   "dpo": {
+    "n": 47,
+    "distinct_answers": 17,
+    "most_common": "NONE CODE ROUTE CODE OLDHOME",
+    "most_common_share": 0.3404255319148936,
+    "share_none": 0.0
+   },
+   "grpo": {
+    "n": 47,
+    "distinct_answers": 9,
+    "most_common": "NONE",
+    "most_common_share": 0.5531914893617021,
+    "share_none": 0.5531914893617021
+   },
+   "grporm": {
+    "n": 47,
+    "distinct_answers": 1,
+    "most_common": "EV SHARE CODE",
+    "most_common_share": 1.0,
+    "share_none": 0.0
+   }
+  }
+ },
+ "pooled": {
+  "sft": {
+   "n": 235,
+   "distinct_answers": 13,
+   "most_common": "NONE",
+   "most_common_share": 0.5829787234042553,
+   "share_none": 0.5829787234042553
+  },
+  "dpo": {
+   "n": 235,
+   "distinct_answers": 35,
+   "most_common": "NONE",
+   "most_common_share": 0.39574468085106385,
+   "share_none": 0.39574468085106385
+  },
+  "grpo": {
+   "n": 235,
+   "distinct_answers": 12,
+   "most_common": "NONE",
+   "most_common_share": 0.5829787234042553,
+   "share_none": 0.5829787234042553
+  },
+  "grporm": {
+   "n": 235,
+   "distinct_answers": 5,
+   "most_common": "NONE",
+   "most_common_share": 0.2723404255319149,
+   "share_none": 0.2723404255319149
+  }
+ },
+ "folds_with_one_answer": {
+  "sft": 0,
+  "dpo": 1,
+  "grpo": 0,
+  "grporm": 4
+ }
+}

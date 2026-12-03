@@ -1,0 +1,193 @@
+"""Every number in the README's tables, and the numbers its text leans on, must equal the value in the result files."""
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[1]
+README = (REPO / "README.md").read_text()
+A = json.load(open(REPO / "results" / "purchase_intent" / "results.json"))
+BUILD = json.load(open(REPO / "results" / "purchase_intent" / "build_summary.json"))
+CHECK = (REPO / "results" / "purchase_intent" / "data_check.txt").read_text()
+B = json.load(open(REPO / "results" / "llm_post_training" / "results.json"))
+ANSWERS = json.load(open(REPO / "results" / "llm_post_training" / "output_summary.json"))
+CORPUS = json.load(open(REPO / "design" / "corpus_meta.json"))
+AGREE = {r["code"]: r for r in csv.DictReader(open(REPO / "design" / "coder_agreement.csv"))}
+
+
+def f3(x):
+    return f"{x:.3f}".replace("-", "−")
+
+
+def signed(x):
+    return f"{x:+.3f}".replace("-", "−")
+
+
+def ci(d):
+    return f"{signed(d['observed'])} ({f3(d['ci95'][0])} to {f3(d['ci95'][1])})"
+
+
+def pct(x, digits=1):
+    return f"{100 * x:.{digits}f}%"
+
+
+def has(text):
+    assert text in README, f"not in README: {text}"
+
+
+def test_purchase_intent_table():
+    names = {"logit": "| Logistic regression on recency and frequency counts |",
+             "lgbm": "| LightGBM, the same counts plus sessions, items, active days and hour of day |",
+             "gru": "| GRU over the last 64 events (3 seeds) |",
+             "transformer": "| Transformer over the last 64 events (3 seeds) |"}
+    for k, name in names.items():
+        m = A["models"][k]
+        diff = ci(m["pr_auc_diff_vs_lgbm"]) if k != "lgbm" else ""
+        has(f"{name} {f3(m['pr_auc'])} | {diff} | {f3(m['roc_auc'])} | {pct(m['capture_top1pct'])} | "
+            f"{pct(m['capture_top5pct'])} | {m['pred_over_actual']:.2f} |".replace("|  |", "| |"))
+    assert not any(m.get("pr_auc_diff_vs_lgbm", {}).get("beats") for m in A["models"].values())
+
+
+def test_purchase_intent_text():
+    m = A["models"]
+    has(f"286 of the {A['n_test']:,} test rows ({pct(A['base_rate_test'], 2)})")
+    assert A["test_buyers"] == 286
+    has(f"the logistic regression scores {f3(m['logit']['pr_auc'])}, LightGBM {f3(m['lgbm']['pr_auc'])}, "
+        f"the Transformer {f3(m['transformer']['pr_auc'])} and the GRU\n{f3(m['gru']['pr_auc'])}")
+    has(f"The difference is {ci(m['gru']['pr_auc_diff_vs_lgbm'])}, and for the\n"
+        f"Transformer {ci(m['transformer']['pr_auc_diff_vs_lgbm'])}")
+    roc = [v["roc_auc"] for v in m.values()]
+    has(f"ROC-AUC runs from {f3(min(roc))} to {f3(max(roc))} with the GRU highest")
+    assert max(m, key=lambda k: m[k]["roc_auc"]) == "gru"
+    top5 = [v["capture_top5pct"] for v in m.values()]
+    has(f"holds {pct(min(top5))} to {pct(max(top5))} of buyers")
+    ratio = [v["pred_over_actual"] for v in m.values()]
+    has(f"is {min(ratio):.2f} to {max(ratio):.2f}\ntimes the number of purchases")
+    has(f"placed {pct(m['logit']['capture_top1pct'])} of buyers in its top 1% of scores")
+    has(f"placed {pct(m['gru']['capture_top1pct'])} and {pct(m['transformer']['capture_top1pct'])}")
+
+
+def test_earlier_buyers_split():
+    sub = A["first_purchase_subgroup"]
+    rows, buyers = A["n_test"] - sub["rows"], A["test_buyers"] - sub["buyers"]
+    has(f"are {pct(rows / A['n_test'])} of\nthe test rows ({rows:,}) and {pct(buyers / A['test_buyers'], 0)} of the "
+        f"buyers ({buyers} of {A['test_buyers']})")
+    has(f"{pct(buyers / rows)} of them are followed by a purchase, against {pct(sub['buyers'] / sub['rows'], 2)} of")
+    first = [v["pr_auc_first_purchase"] for v in A["models"].values()]
+    assert max(first) < 0.011
+    first_roc = sorted(f"{v['roc_auc_first_purchase']:.2f}" for v in A["models"].values())
+    has(f"ROC-AUC is {first_roc[0]} to {first_roc[-1]}")
+
+
+def test_purchase_intent_methods_and_data():
+    by = {r["split"]: r for r in BUILD["summary"]}
+    has(f"({by['train']['rows']:,} rows, {by['train']['buyers']:,} followed by a purchase)")
+    has(f"({by['val']['rows']:,} rows, {by['val']['buyers']})")
+    has(f"({by['test']['rows']:,} rows of {by['test']['visitors']:,} visitors)")
+    assert (len(BUILD["cutoffs"]["train"]), BUILD["cutoffs"]["train"][0], BUILD["cutoffs"]["train"][-1]) == \
+        (9, "2015-06-01", "2015-07-27")
+    assert BUILD["cutoffs"]["val"] == ["2015-08-10"] and BUILD["cutoffs"]["test"] == ["2015-08-24", "2015-08-31"]
+    assert (by["train"]["buyers"], by["val"]["buyers"]) == (A["train_buyers"], A["val_buyers"]) == (1616, 159)
+    has(f"{BUILD['events']:,} events (2,664,312 views, 69,332 add-to-carts, 22,457 transactions) of "
+        f"{BUILD['visitors']:,} visitors on 235,061 items")
+    for token in ("rows 2756101", "visitors 1407580", "items 235061", "view 2664312, addtocart 69332, transaction 22457",
+                  "2015-05-03..2015-09-18"):
+        assert token in CHECK
+    assert A["info"]["seq_seconds"] / 60 < 6.5          # "about six minutes"
+
+
+def test_llm_table():
+    names = {"sft": "| Supervised fine-tuning (LoRA) |", "dpo": "| DPO on preference pairs |",
+             "grpo": "| GRPO, rubric reward |", "grporm": "| GRPO, learned reward model |"}
+    for k, name in names.items():
+        m = B["methods"][k]
+        diff = ci(m["diff_vs_sft"]) if k != "sft" else ""
+        valid = "100%" if m["valid_rate"] == 1 else pct(m["valid_rate"])
+        has(f"{name} {f3(m['macro_kappa'])} | {diff} | {f3(m['macro_f1'])} | {valid} | "
+            f"{f3(m['mean_rubric_reward'])} |".replace("|  |", "| |"))
+    assert not any(m.get("diff_vs_sft", {}).get("improves") for m in B["methods"].values())
+
+
+def test_llm_text_and_kappa_by_code():
+    sft, grpo = B["methods"]["sft"], B["methods"]["grpo"]
+    assert B["n_docs"] == 235 and CORPUS["coding"] == 240
+    has(f"reaches a macro kappa of {f3(sft['macro_kappa'])}")
+    has(f"format for {pct(1 - B['methods']['dpo']['valid_rate'])} of questions")
+    ev = sft["per_code"]["EV"]
+    has(f"(kappa {f3(ev['kappa'])}; the two coders agree with each other at {AGREE['EV']['kappa']})")
+    has(f"code and safety {f3(sft['per_code']['CODE']['kappa'])}, electrical capacity "
+        f"{f3(sft['per_code']['CAPACITY']['kappa'])}")
+    has(f"({f3(sft['per_code']['SHARE']['kappa'])} and\n{f3(sft['per_code']['ROUTE']['kappa'])})")
+    rare = [c for c, v in sft["per_code"].items() if v["pos"] <= 23]
+    assert len(rare) == 5 and min(sft["per_code"][c]["pos"] for c in rare) == 2
+    assert max(sft["per_code"][c]["kappa"] for c in rare) < 0.1445
+    has(f"{ev['n'] - ev['pos']} of the {ev['n']} questions are not about EV charging")
+    title = {"EV": "About home EV charging", "CAPACITY": "Not enough electrical capacity",
+             "SHARE": "Reuse or share an existing circuit", "ROUTE": "Wiring route or distance",
+             "CODE": "Code, safety or equipment specification", "OLDHOME": "Older home or legacy equipment",
+             "SHARED": "Shared or rented property", "COST": "Cost", "LOWPOWER": "Reduced-power workaround",
+             "NOGARAGE": "Outdoor or no-garage parking"}
+    for c, name in title.items():
+        s, g = sft["per_code"][c], grpo["per_code"][c]
+        pos = f"{s['pos']} of {s['n']}" if c == "EV" else str(s["pos"])
+        has(f"| `{c}` {name} | {pos} | {f3(s['kappa'])} | {f3(g['kappa'])} | {AGREE[c]['kappa']} |")
+    kappas = [float(r["kappa"]) for r in AGREE.values()]
+    has(f"their kappa by code is {min(kappas):.2f} to {max(kappas):.2f}")
+    assert AGREE["EV"]["n"] == "240" and all(r["n"] == "100" for c, r in AGREE.items() if c != "EV")
+
+
+def test_reward_model_text():
+    rm = B["reward_model"]
+    pairs_train = sum(v["n_pairs_train"] for v in B["info"]["per_fold"].values())
+    has(f"trained on {pairs_train:,} preference pairs")
+    t = rm["total"]
+    has(f"On {rm['n_pairs_test']} held-out pairs it prefers the better answer {pct(t['rm_acc'])} of the time")
+    has(f"does so {pct(t['sft_loglik_acc'])} of the time (difference\n{f3(t['diff'])}, "
+        f"{f3(t['diff_ci95'][0])} to {f3(t['diff_ci95'][1])})")
+    assert t["works"] is False
+    has(f"Across all {rm['n_test_candidates']:,} held-out candidate answers")
+    has(f"is {rm['spearman_rm']:.2f} for\nthe reward model and {rm['spearman_sft_loglik']:.2f} for the log-likelihood")
+    has(f"An\naccuracy of {pct(t['rm_acc'])} on those pairs")
+    m = B["methods"]
+    has(f"the macro kappa fell from {f3(m['sft']['macro_kappa'])} to {f3(m['grporm']['macro_kappa'])} and the mean "
+        f"rubric reward from {f3(m['sft']['mean_rubric_reward'])}\nto {f3(m['grporm']['mean_rubric_reward'])}")
+    assert m["grporm"]["valid_rate"] == 1.0
+
+
+def test_training_reward_rose_under_the_learned_reward():
+    rises = []
+    for v in B["info"]["per_fold"].values():
+        first = np.mean([x["reward"] for x in v["grporm_reward_first"]])
+        last = np.mean([x["reward"] for x in v["grporm_reward_last"]])
+        rises.append(last - first)
+    assert len(rises) == 5 and min(rises) > 0
+    has(f"by {min(rises):.1f} to {max(rises):.1f} on the reward model's scale")
+
+
+def test_answer_counts_table():
+    names = {"sft": "| Supervised fine-tuning (LoRA) |", "dpo": "| DPO on preference pairs |",
+             "grpo": "| GRPO, rubric reward |", "grporm": "| GRPO, learned reward model |"}
+    for k, name in names.items():
+        p = ANSWERS["pooled"][k]
+        assert p["n"] == B["n_docs"]
+        has(f"{name} {p['distinct_answers']} | {ANSWERS['folds_with_one_answer'][k]} of 5 | {pct(p['share_none'])} |")
+    rm = [v["grporm"] for v in ANSWERS["per_fold"].values()]
+    one = [v for v in rm if v["distinct_answers"] == 1]
+    assert len(one) == 4 and sum(v["most_common"] == "NONE" for v in one) == 1
+    lists = [len(v["most_common"].split()) for v in one if v["most_common"] != "NONE"]
+    assert (min(lists), max(lists)) == (3, 6)
+    assert sorted(v["distinct_answers"] for v in rm) == [1, 1, 1, 1, 2]
+    ev = B["methods"]["sft"]["per_code"]["EV"]
+    has(f"{pct(1 - ev['pos'] / ev['n'])} of the questions are not about EV charging")
+    has(f"gives {ANSWERS['pooled']['grpo']['distinct_answers']} different answers and answers `NONE` to "
+        f"{pct(ANSWERS['pooled']['grpo']['share_none'])}")
+
+
+def test_corpus_counts():
+    has(f"{CORPUS['unique_questions']} unique questions matching two tags (`electric-vehicle`, `evse`) or eight "
+        f"search phrases; a seeded sample of {CORPUS['sample']}, of which {CORPUS['development']} were used to write "
+        f"the codebook and {CORPUS['coding']} were coded")
+    rules = [r["rule"] for r in CORPUS["rules"]]
+    assert sum(r.startswith("tag:") for r in rules) == 2 and sum(r.startswith("search:") for r in rules) == 8
+    assert CORPUS["pulled_utc"].startswith("2026-11-13")

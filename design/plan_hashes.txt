@@ -1,0 +1,8 @@
+SHA-256 of the two analysis plans, recorded before the runs (times in UTC).
+
+422968be0d9ab7ae80199a29e6533c0a44d3df8e88e4cf3d76fbc3ce6587435e  design/analysis_plan_a.md  2026-11-15T21:33:58Z
+3bbde1f29864e5687b0059fe1724ac2e3275a957f01203908ab3129fd934d8d4  design/analysis_plan_b.md  2026-11-15T21:32:03Z
+
+The values were recorded on the working copies of the plans. The copies in this folder were edited for publication
+on 2026-12-03 (one sentence about the project's context removed, local folder names replaced by descriptions; see the
+note at the top of each plan), so the values cannot be checked against them.

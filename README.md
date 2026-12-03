@@ -1,0 +1,294 @@
+# In two pre-specified tests, the heavier method did not beat the simpler one.
+
+[![tests](https://github.com/lyz44git/customer-intent-and-llm-post-training/actions/workflows/tests.yml/badge.svg)](https://github.com/lyz44git/customer-intent-and-llm-post-training/actions/workflows/tests.yml)
+
+**Predicting which visitors of an online store buy within 14 days, a logistic regression on recency and frequency
+counts placed 46.5% of buyers in its top 1% of scores; a GRU and a Transformer over each visitor's last 64 events
+placed 43.4% and 42.7%. Coding what people ask about charging an electric vehicle at home, reward-based
+post-training of a small language model (DPO, GRPO) did not improve on supervised fine-tuning, and under a learned
+reward the model ended up giving the same answer to every question in four of five folds.**
+
+What a customer intends shows in two kinds of records: what they do (page views, add-to-carts, purchases) and what
+they write (questions, complaints, reviews). For each kind there is a simple way to model it and a heavier one. Does
+the heavier one earn its place? The text used here is a public stand-in for what customers write: questions people
+ask about charging an electric vehicle at home.
+
+This repository asks that question twice, on public data, with the rule for each answer fixed before the run:
+
+1. **Events.** Does a sequence model over a visitor's raw events predict a purchase better than models given a few
+   counts of the same events?
+2. **Text.** Once a small language model has been fine-tuned on labeled examples to code questions, does further
+   training on rewards improve it: DPO on preference pairs, GRPO on a rubric reward, or GRPO on a learned reward
+   model?
+
+In both cases it did not, under the rule set in advance. A third result came out of the second test and is the most
+useful one: a learned reward model that did as well as a simple scorer on held-out pairs was still gamed by the
+policy trained on it.
+
+**Scope.** Both data sets are small where it matters: 286 purchases in the test weeks, and 240 coded questions whose
+labels come from two language-model coders, not from human coders. The results show what these methods deliver at
+that size. They do not show what the methods deliver with far more data or a larger model.
+
+## 1. Sequence models of a visitor's events did not beat counts of those events.
+
+At each weekly cutoff, every visitor active in the previous 28 days is scored for a purchase in the next 14 days,
+from events up to the cutoff only. Purchases are rare: 286 of the 575,290 test rows (0.05%) are followed by one. On
+PR-AUC, the primary metric, the logistic regression scores 0.132, LightGBM 0.102, the Transformer 0.087 and the GRU
+0.072.
+
+The rule fixed in advance was that the sequence model beats the feature baseline only if the 95% bootstrap interval
+of the GRU's PR-AUC minus LightGBM's is above zero. The difference is −0.030 (−0.070 to 0.006), and for the
+Transformer −0.014 (−0.049 to 0.021). The rule was not met.
+
+| Model | PR-AUC | Difference from LightGBM (95% CI) | ROC-AUC | Buyers in top 1% | Buyers in top 5% | Predicted ÷ actual |
+|---|---|---|---|---|---|---|
+| Logistic regression on recency and frequency counts | 0.132 | +0.031 (−0.001 to 0.068) | 0.859 | 46.5% | 61.5% | 1.02 |
+| LightGBM, the same counts plus sessions, items, active days and hour of day | 0.102 | | 0.833 | 38.5% | 59.8% | 1.13 |
+| GRU over the last 64 events (3 seeds) | 0.072 | −0.030 (−0.070 to 0.006) | 0.863 | 43.4% | 60.8% | 1.12 |
+| Transformer over the last 64 events (3 seeds) | 0.087 | −0.014 (−0.049 to 0.021) | 0.857 | 42.7% | 60.8% | 1.07 |
+
+The four models are closer than the PR-AUC column suggests. ROC-AUC runs from 0.833 to 0.863 with the GRU highest,
+the top 5% of scores holds 59.8% to 61.5% of buyers under every model, and the logistic regression's lead over
+LightGBM (+0.031, −0.001 to 0.068) is not distinguishable from zero either. With 286 positive rows the data cannot
+rank the four. What they do show is that the order of a visitor's events added nothing measurable to twelve numbers
+that summarize them.
+
+Most of the signal is whether the visitor has bought before. Rows of visitors with an earlier purchase are 1.0% of
+the test rows (5,608) and 36% of the buyers (103 of 286): 1.8% of them are followed by a purchase, against 0.03% of
+the rest. Among visitors who had never bought, no model's PR-AUC is above 0.011 and ROC-AUC is 0.79 to 0.80. A first
+purchase is hard to predict from this log with any of the four models.
+
+After Platt scaling on the validation week, the sum of predicted probabilities over the test rows is 1.02 to 1.13
+times the number of purchases.
+
+<sub><b>Methods.</b> Cutoffs are Mondays 00:00 UTC. Train: nine cutoffs from 1 June to 27 July 2015 (2,751,844 rows, 1,616 followed by a purchase). Validation: 10 August (330,402 rows, 159). Test: 24 and 31 August (575,290 rows of 360,276 visitors). A cutoff whose 14-day outcome window would reach into the next split is dropped. Logistic regression: log counts of views, add-to-carts and transactions over 7 days, 28 days and all history, days since the last event and since the last transaction, and a never-bought flag. Sequence models (PyTorch): each event is an event-type embedding, a hashed item embedding (65,536 buckets), the log gap to the next event and the log time to the cutoff; a GRU (hidden size 128) or a two-layer, four-head Transformer encoder (width 128); binary cross-entropy on all positive rows and ten sampled negative rows per positive at each training cutoff, with the intercept corrected for the sampling; early stopping on validation PR-AUC; scores averaged over three seeds. Intervals from 1,000 bootstrap resamples of visitors. Results: [`results/purchase_intent/results.json`](results/purchase_intent/results.json).</sub>
+
+## 2. Reward-based post-training did not improve a fine-tuned language model at coding questions.
+
+The text task is to code a question the way a researcher would: is it about charging an electric vehicle at home,
+and if so, which obstacles does the asker describe (not enough electrical capacity, sharing an existing circuit, the
+wiring route, code and safety, an older home, shared or rented property, cost, a reduced-power workaround, outdoor
+parking). The 240 questions come from Home Improvement Stack Exchange. Qwen2.5-0.5B reads a question and writes the
+codes that apply. It is scored on 235 held-out questions under five-fold cross-validation, against labels on which
+two language-model coders agree. The primary metric is Cohen's kappa averaged over the ten codes.
+
+Supervised fine-tuning (LoRA) reaches a macro kappa of 0.310. Three ways of training further on rewards were then
+compared with it, and a method counts as an improvement only if the 95% bootstrap interval of its difference from
+supervised fine-tuning excludes zero.
+
+| Method | Macro kappa | Difference from supervised fine-tuning (95% CI) | Macro F1 | Valid format | Mean rubric reward |
+|---|---|---|---|---|---|
+| Supervised fine-tuning (LoRA) | 0.310 | | 0.349 | 100% | 0.927 |
+| DPO on preference pairs | 0.147 | −0.163 (−0.229 to −0.101) | 0.255 | 83.4% | 0.667 |
+| GRPO, rubric reward | 0.329 | +0.019 (−0.018 to 0.058) | 0.364 | 100% | 0.934 |
+| GRPO, learned reward model | 0.032 | −0.278 (−0.342 to −0.226) | 0.185 | 100% | 0.709 |
+
+GRPO with the rubric reward is the only one that did not do harm: +0.019 (−0.018 to 0.058), which is not an
+improvement under the rule. DPO made the model worse and broke the output format for 16.6% of questions. GRPO on the
+learned reward model is the subject of section 3.
+
+The average hides what the fine-tuned model can and cannot do. It decides whether a question is about home EV
+charging almost as the coders do (kappa 0.948; the two coders agree with each other at 0.957). It codes the two most
+common obstacles moderately well (code and safety 0.704, electrical capacity 0.567), two more weakly (0.361 and
+0.359), and the five obstacles with 2 to 23 positive questions hardly at all (0.144 or less).
+
+A mean rubric reward of 0.927 therefore does not mean the codes are right. The rubric gives 0.2 for a well-formed
+answer and 0.3 for the relevance code, and 135 of the 235 questions are not about EV charging, for which the answer
+`NONE` earns the full reward.
+
+<details><summary>Kappa by code</summary>
+
+| Code | Positive questions | Supervised fine-tuning | GRPO, rubric reward | Between the two coders |
+|---|---|---|---|---|
+| `EV` About home EV charging | 100 of 235 | 0.948 | 0.948 | 0.957 |
+| `CAPACITY` Not enough electrical capacity | 29 | 0.567 | 0.630 | 0.884 |
+| `SHARE` Reuse or share an existing circuit | 24 | 0.361 | 0.396 | 0.896 |
+| `ROUTE` Wiring route or distance | 35 | 0.359 | 0.505 | 0.853 |
+| `CODE` Code, safety or equipment specification | 66 | 0.704 | 0.707 | 0.810 |
+| `OLDHOME` Older home or legacy equipment | 17 | 0.022 | 0.043 | 1.000 |
+| `SHARED` Shared or rented property | 2 | 0.000 | 0.000 | 1.000 |
+| `COST` Cost | 23 | −0.008 | 0.065 | 0.894 |
+| `LOWPOWER` Reduced-power workaround | 8 | 0.000 | 0.000 | 0.734 |
+| `NOGARAGE` Outdoor or no-garage parking | 14 | 0.144 | −0.008 | 0.922 |
+
+The model columns are kappa against the consensus label on held-out questions. The last column is the agreement of
+the two coders on all 240 questions for `EV` and on the 100 questions both coded as `EV` for the other codes
+([`design/coder_agreement.csv`](design/coder_agreement.csv)).
+
+</details>
+
+<sub><b>Methods.</b> Prompt: a two-line instruction and the question's title and text, cut at 1,600 characters. Target: the codes that apply, in codebook order, or `NONE`. A code other than `EV` is allowed only with `EV`. Labels: a code on which the coders disagree is masked for that question; the five questions on which they disagree about `EV` are left out. Rubric reward: 0.2 for a well-formed answer, 0.3 for the right `EV`, 0.5 for the weighted share of the other observed codes that are right (weight 3 for a positive code, 1 for a negative one); zero if the answer is malformed. Supervised fine-tuning: LoRA rank 16, six epochs, completion-only loss; the adapter is merged and is the starting policy for the other three. Candidates: 16 samples per question at temperature 1.3, scored by the rubric; up to six pairs per question whose rewards differ by at least 0.05. DPO and GRPO with Hugging Face TRL, each with a fresh LoRA rank 16 adapter (GRPO: 8 generations per prompt, three epochs). Evaluation by greedy decoding on each fold's held-out questions, pooled. Intervals from 2,000 bootstrap resamples of questions. Results: [`results/llm_post_training/results.json`](results/llm_post_training/results.json).</sub>
+
+## 3. A learned reward model was right on 86% of held-out pairs, and the policy trained on it gamed it.
+
+A reward model is what replaces the rubric when no labels are available at training time. Here it is the same small
+model with three output heads (format, relevance, codes), trained on 2,648 preference pairs between sampled answers
+to the training questions. On 721 held-out pairs it prefers the better answer 86.0% of the time. The fine-tuned
+model's own log-likelihood of each answer, which needs no extra training, does so 85.6% of the time (difference
+0.004, −0.029 to 0.035). The rule fixed in advance, an accuracy above that baseline with the interval above zero,
+was not met. Across all 1,361 held-out candidate answers, the rank correlation with the rubric reward is 0.37 for
+the reward model and 0.83 for the log-likelihood.
+
+Used as the only reward in GRPO, the reward model was gamed. The reward collected during training rose in each of
+the five folds. On held-out questions the macro kappa fell from 0.310 to 0.032 and the mean rubric reward from 0.927
+to 0.709, while every answer stayed well-formed.
+
+The trained policy stopped reading the question. In four of the five folds it gives one and the same answer to every
+held-out question: `NONE` in one fold, and a fixed list of three to six codes in the other three. In the fifth fold
+it gives two answers. Under the rubric reward the model gives 12 different answers and answers `NONE` to 58.3% of
+questions, as it did after supervised fine-tuning; 57.4% of the questions are not about EV charging.
+
+| Method | Different answers on 235 held-out questions | Folds with one answer for every question | Share answered `NONE` |
+|---|---|---|---|
+| Supervised fine-tuning (LoRA) | 13 | 0 of 5 | 58.3% |
+| DPO on preference pairs | 35 | 1 of 5 | 39.6% |
+| GRPO, rubric reward | 12 | 0 of 5 | 58.3% |
+| GRPO, learned reward model | 5 | 4 of 5 | 27.2% |
+
+The held-out check did not catch this, because its pairs were drawn from the fine-tuned model's own samples. An
+accuracy of 86.0% on those pairs says how the reward model orders answers the starting policy tends to give. It says
+nothing about the answers a policy moves to once it is trained against the reward model. For a learned reward, the
+check that matters is the task metric of the policy trained on it, measured on held-out questions with labels.
+
+<sub><b>Methods.</b> Reward model: Qwen2.5-0.5B with a LoRA rank 8 adapter and three linear heads on the last token of prompt plus answer; a Bradley-Terry loss per head on the pairs whose rubric score for that head differs; three epochs. Its total score uses the rubric's weights. Held-out pairs and candidates come from the same sampling on each fold's held-out questions. Training reward: the mean of the last three logged values of each fold's run is above the mean of the first three by 0.2 to 4.4 on the reward model's scale, which differs by fold (`results.json`). The counts of different answers were added after the planned analysis ([`design/deviations.md`](design/deviations.md)) and are in [`results/llm_post_training/output_summary.json`](results/llm_post_training/output_summary.json).</sub>
+
+## 4. What the results support, and what they do not.
+
+- **A scored list from a simple model is usable.** The top 1% of the logistic regression's scores holds 46.5% of the
+  buyers of the next 14 days, and its predicted probabilities sum to 1.02 times the purchases. Nothing here supports
+  replacing it with a sequence model at this data size.
+- **The purchase comparison is underpowered.** With 286 purchases in the test weeks and 1,616 in training, the
+  intervals are wide. The data come from one store over four and a half months of 2015, with anonymous visitors and
+  hashed item ids; early stopping and calibration use one validation week with 159 purchases.
+- **The language-model labels are not human labels.** Kappa is measured against the consensus of two language-model
+  coders. No human coded the questions, so the results show agreement with those coders, not with a human reader.
+- **One small model, 240 questions.** The comparison of training methods is for a 0.5-billion-parameter model on one
+  Apple M3 Ultra, with one run per fold. A larger model, more labeled questions or more pairs may change it.
+- **The reward-model result is one case.** It shows a way a learned reward fails and a check that would have caught
+  it. It does not show that learned rewards fail in general.
+- **Nothing here is causal.** No action was taken on any prediction, so the results do not show the effect of
+  contacting the visitors a model ranks highest.
+
+## 5. Published research reports the same patterns.
+
+- **Simple baselines.** Several neural recommenders did not beat well-tuned simple baselines when re-run
+  ([Ferrari Dacrema, Cremonesi, and Jannach 2019](https://doi.org/10.1145/3298689.3347058)), and tree-based models
+  still do better than deep networks on typical tabular data
+  ([Grinsztajn, Oyallon, and Varoquaux 2022](https://arxiv.org/abs/2207.08815)). Recurrent networks over session
+  events were proposed for recommendation where long user histories are missing
+  ([Hidasi et al. 2015](https://arxiv.org/abs/1511.06939)); section 1 finds no gain from them for purchase
+  prediction on one store's log.
+- **Preference and reward-based training.** DPO trains a language model directly on preference pairs
+  ([Rafailov et al. 2023](https://arxiv.org/abs/2305.18290)); GRPO compares several sampled answers to the same
+  prompt and needs no value model ([Shao et al. 2024](https://arxiv.org/abs/2402.03300)). Section 2 applies both to
+  a small model and 240 questions.
+- **Reward hacking.** A policy that optimizes a proxy can raise the proxy while lowering the objective
+  ([Amodei et al. 2016](https://arxiv.org/abs/1606.06565); [Skalse et al. 2022](https://arxiv.org/abs/2209.13085)),
+  and a policy optimized against a learned reward model can gain on that model while losing on the true reward
+  ([Gao, Schulman, and Hilton 2022](https://arxiv.org/abs/2210.10760)). Section 3 is a small instance.
+
+## Design
+
+Both analyses were planned before their runs. [`design/analysis_plan_a.md`](design/analysis_plan_a.md) (purchase
+intent) was written before the data were opened, and [`design/analysis_plan_b.md`](design/analysis_plan_b.md)
+(language-model post-training) before any model was run. Each fixes the task, the models, the metrics and the
+pass-or-fail rule. Three rules were set: the sequence model beats LightGBM on PR-AUC; a post-training method improves
+on supervised fine-tuning on macro kappa; the reward model beats the log-likelihood scorer on held-out pairs. None
+was met.
+
+The SHA-256 of each plan was recorded before the runs ([`design/plan_hashes.txt`](design/plan_hashes.txt)). The
+hashes were taken on the working copies. The copies in this repository were edited for publication (one sentence
+about the project's context removed, local folder names replaced by descriptions), so the hashes cannot be checked
+against them. The planned tasks, models, metrics and rules are unchanged.
+
+Changes from the plans are listed in [`design/deviations.md`](design/deviations.md): validation used one cutoff
+instead of two, because the rule that keeps outcome windows apart removed the other; the baselines and the sequence
+models run in separate scripts; and two descriptive summaries were added afterwards.
+
+## Data sources and terms
+
+Data are not included in this repository.
+
+| Data | Used in | Terms |
+|---|---|---|
+| Retailrocket recommender system dataset, Kaggle [`retailrocket/ecommerce-dataset`](https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset), `events.csv`: 2,756,101 events (2,664,312 views, 69,332 add-to-carts, 22,457 transactions) of 1,407,580 visitors on 235,061 items, 3 May to 18 September 2015 | 1 | CC BY-NC-SA 4.0. |
+| Questions from [Home Improvement Stack Exchange](https://diy.stackexchange.com), pulled through the Stack Exchange API on 13 November 2026: 898 unique questions matching two tags (`electric-vehicle`, `evse`) or eight search phrases; a seeded sample of 300, of which 60 were used to write the codebook and 240 were coded | 2, 3 | User contributions licensed under CC BY-SA. |
+| Qwen2.5-0.5B, from Hugging Face | 2, 3 | Apache 2.0. |
+
+**The coded sample is not redistributed.** The question texts and the two coders' labels stay outside the
+repository. What is here is the codebook ([`design/codebook.md`](design/codebook.md)), the selection counts
+([`design/corpus_meta.json`](design/corpus_meta.json)), the coders' agreement by code
+([`design/coder_agreement.csv`](design/coder_agreement.csv)) and the aggregate results. The two coders are two
+different language models that applied the codebook independently; their kappa by code is 0.73 to 1.00.
+
+**Use.** This is a non-commercial research project. The data and all derived outputs in this repository are used for
+research only. Results are aggregates: no events, visitor ids, question texts or question ids are included.
+
+## Repository layout
+
+```
+design/               the two analysis plans, their hashes, deviations, the codebook and the coders' agreement
+purchase_intent/      build.py (weekly snapshots), baselines.py (logistic regression, LightGBM),
+                      train.py (GRU, Transformer, test metrics)
+llm_post_training/    common.py (prompt, parser, rubric reward), pipeline.py (fine-tuning, candidates and pairs,
+                      reward model, DPO, GRPO), aggregate.py (metrics), output_summary.py (answer counts)
+results/              aggregate results of both parts (JSON) and the check of the raw events file
+tests/                unit tests (no data needed)
+```
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Purchase intent: download `events.csv` from the Kaggle page above to `data_raw/retailrocket/events.csv` (or set
+`RETAILROCKET_EVENTS` to its path), then run:
+
+```bash
+python purchase_intent/build.py
+python purchase_intent/baselines.py
+python purchase_intent/train.py
+```
+
+Language-model post-training: the scripts read the coded sample from `data_raw/coded_sample/` (or
+`CODED_SAMPLE_DIR`): four label files `coder_{A,B}_batch{1,2}.csv` (a document id and ten 0/1 columns) and
+`sample.parquet` (document id, set, title, text). They load `Qwen/Qwen2.5-0.5B` from the local Hugging Face cache; set
+`HF_HUB_OFFLINE=0` to download it.
+
+```bash
+cd llm_post_training
+for k in 0 1 2 3 4; do python pipeline.py --fold $k; done
+python aggregate.py
+python output_summary.py
+```
+
+Run with Python 3.13 on macOS (one Apple M3 Ultra, PyTorch MPS backend). The sequence models take about six minutes;
+the language-model pipeline takes about 50 minutes per fold.
+
+## Tests
+
+```bash
+pip install -r requirements-test.txt   # enough for the tests; requirements.txt is the full run environment
+pytest -q
+```
+
+The tests need none of the data. They build a small synthetic event log, run `purchase_intent/build.py` on it and
+compare every snapshot row with a direct recomputation: who is in the population at a cutoff, the label, the counts
+by window, sessions, and that outcome windows of one split end before the next split begins. They check the answer
+parser and the rubric reward (the `NONE` answer, repeated or unknown codes, a code without `EV`, masked codes, the
+weights) and that the five folds partition the questions. They check that every number in the tables of this README
+equals the value in the result files, and that the repository holds no data files or identifiers. They run on every
+push (see the badge above). The model-training scripts themselves are not unit-tested.
+
+## License
+
+Code is released under the MIT License (see `LICENSE`). The datasets and the model keep their own terms, listed
+above.
+
+## Notes
+
+Developed with an AI-assisted coding workflow. The research questions, analysis plans and interpretation of results
+were led by the author. The purchase-intent results are reproducible from the scripts and the public data referenced
+above; the language-model results also need the coded sample, which is not redistributed.

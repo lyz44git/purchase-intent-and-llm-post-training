@@ -1,0 +1,95 @@
+{
+ "n_test": 575290,
+ "test_buyers": 286,
+ "test_visitors": 360276,
+ "n_train": 2751844,
+ "train_buyers": 1616,
+ "n_val": 330402,
+ "val_buyers": 159,
+ "base_rate_test": 0.0004971405725807854,
+ "models": {
+  "logit": {
+   "pr_auc": 0.13235017999039045,
+   "roc_auc": 0.8593615317142458,
+   "capture_top1pct": 0.46503496503496505,
+   "capture_top5pct": 0.6153846153846154,
+   "pred_over_actual": 1.0203801646377741,
+   "ece": 9.695197396446644e-05,
+   "pr_auc_first_purchase": 0.010440630754928168,
+   "roc_auc_first_purchase": 0.787324400949595,
+   "pr_auc_diff_vs_lgbm": {
+    "observed": 0.03064644239723982,
+    "ci95": [
+     -0.000637619177615803,
+     0.06828752554949034
+    ],
+    "beats": false
+   }
+  },
+  "lgbm": {
+   "pr_auc": 0.10170373759315063,
+   "roc_auc": 0.8333247928029008,
+   "capture_top1pct": 0.38461538461538464,
+   "capture_top5pct": 0.5979020979020979,
+   "pred_over_actual": 1.1300173221125231,
+   "ece": 8.563007410907424e-05,
+   "pr_auc_first_purchase": 0.009235155069291205,
+   "roc_auc_first_purchase": 0.7993767256863302
+  },
+  "gru": {
+   "pr_auc": 0.07158960517396462,
+   "roc_auc": 0.8630506881727744,
+   "capture_top1pct": 0.43356643356643354,
+   "capture_top5pct": 0.6083916083916084,
+   "pred_over_actual": 1.120558545957834,
+   "ece": 8.958940234923624e-05,
+   "pr_auc_first_purchase": 0.007591621112181599,
+   "roc_auc_first_purchase": 0.794961225482081,
+   "pr_auc_diff_vs_lgbm": {
+    "observed": -0.030114132419186007,
+    "ci95": [
+     -0.06978138092725487,
+     0.0060533425004507466
+    ],
+    "beats": false
+   }
+  },
+  "transformer": {
+   "pr_auc": 0.08749373952952696,
+   "roc_auc": 0.8572097558652434,
+   "capture_top1pct": 0.42657342657342656,
+   "capture_top5pct": 0.6083916083916084,
+   "pred_over_actual": 1.0684594443403892,
+   "ece": 6.701232270614662e-05,
+   "pr_auc_first_purchase": 0.00603895222512002,
+   "roc_auc_first_purchase": 0.7859257024847178,
+   "pr_auc_diff_vs_lgbm": {
+    "observed": -0.014209998063623663,
+    "ci95": [
+     -0.04870265554964324,
+     0.02125766150749987
+    ],
+    "beats": false
+   }
+  }
+ },
+ "info": {
+  "gru_val_prauc_by_seed": [
+   0.03955175963806413,
+   0.044839503756510066,
+   0.053553652752719776
+  ],
+  "transformer_val_prauc_by_seed": [
+   0.05816979148343094,
+   0.05207009533840343,
+   0.07734784278492886
+  ],
+  "seq_seconds": 346.9965445995331,
+  "lgbm_best_iter": 85
+ },
+ "device": "mps",
+ "first_purchase_subgroup": {
+  "rows": 569682,
+  "buyers": 183
+ }
+}
