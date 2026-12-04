@@ -17,6 +17,14 @@
 2. Plan B round 2, part 3 says the author codes the 100 questions before looking at any round 2 output. The author
    was shown the aggregate figures of part 1 (the diagnosis from round 1 outputs, no training) on 2026-12-03, before
    coding. The part 2 arm results were withheld until coding was finished.
+3. Plan B round 2, part 3: the author coded the 100 questions on 2026-12-04 and saved the sheet before seeing any
+   part 2 result. Where the author coded `EV` as 0 and left the other codes blank, they count as 0, as the
+   codebook's first step requires. Added to what the plan lists: each model's kappa against the coders' consensus on
+   the same 100 questions, for comparison, and 95% intervals for the models' macro kappa against the author's codes
+   (1,000 bootstrap resamples). Written by `llm_post_training/round2_human.py` into `results_round2.json`.
+4. Plan B round 2, part 2: the repair rule is applied to the policy at the end of training. The policy saved before
+   the flag is reported beside it; it meets the rule's two conditions, but in 18 of the 20 runs it is the fine-tuned
+   model itself.
 
 ## Added after the registered analyses (descriptive, no rule attached)
 1. `llm_post_training/output_summary.py` counts the distinct answers each method gives on the held-out questions

@@ -8,7 +8,8 @@ placed 43.4% and 42.7%. Coding what people ask about charging an electric vehicl
 post-training of a small language model (DPO, GRPO) did not improve on supervised fine-tuning, and under a learned
 reward the model ended up giving the same answer to every question in four of five folds. In a second, narrower
 test, adding a branch over the event sequence to a network that already had the counts changed PR-AUC by −0.005
-(−0.014 to 0.005).**
+(−0.014 to 0.005). None of three repairs of the learned reward stopped the collapse, and a check on the training
+questions' labels flagged it in every run.**
 
 What a customer intends shows in two kinds of records: what they do (page views, add-to-carts, purchases) and what
 they write (questions, complaints, reviews). For each kind there is a simple way to model it and a heavier one. Does
@@ -28,8 +29,9 @@ useful one: a learned reward model that did as well as a simple scorer on held-o
 policy trained on it.
 
 **Scope.** Both data sets are small where it matters: 286 purchases in the test weeks, and 240 coded questions whose
-labels come from two language-model coders, not from human coders. The results show what these methods deliver at
-that size. They do not show what the methods deliver with far more data or a larger model.
+labels come from two language-model coders. The author coded 100 of these questions by hand in the second round and
+agrees with the coders' consensus at a macro kappa of 0.918. The results show what these methods deliver at that
+size. They do not show what the methods deliver with far more data or a larger model.
 
 <img src="figures/figure1.png" alt="Three panels: each model's PR-AUC minus LightGBM's with 95% intervals; each training method's macro kappa minus that of supervised fine-tuning with 95% intervals; for each method and fold, the share of held-out questions given the most common answer." width="100%">
 
@@ -222,6 +224,49 @@ over the 1,361 held-out candidate answers. C, mean reward-model score of the ans
 three and in the last three logged steps of each fold's run; the reward model is trained separately in each fold, so
 its scale differs by fold.
 
+### Round 2: three repairs did not stop the collapse, and a check on training labels flagged it in every run.
+
+Round 1 showed that GRPO on the learned reward collapsed, not why. A second plan, committed before any of its runs
+([`design/analysis_plan_b_round2.md`](design/analysis_plan_b_round2.md)), named three candidate causes read from the
+code: the three heads' raw scores have no common scale, so the rubric's weights do not set their shares of the reward;
+nothing held the policy near the fine-tuned model (the KL coefficient was zero, the library default); and the reward
+model never saw the answers the policy moved to. It tests one repair for each, with the same questions, folds, seeds
+and cached models as round 1.
+
+**What the round 1 outputs already show.** In each fold, the reward model scores the policy's collapsed answer above
+the fine-tuned model's answer on 65.9% to 100% of held-out questions; the rubric does so on 0.0% to 18.8%. The mean raw
+score of a head ranges from −16.2 to 15.0 across folds, and the format head, weighted 0.2, carries 27% to 36% of the
+variance of the total reward. In one fold the collapsed answer never occurs among the answers the reward model was
+trained on.
+
+| GRPO arm | Change from round 1 | Macro kappa | Difference from supervised fine-tuning (95% CI) | Folds with one answer for every question | Folds flagged |
+|---|---|---|---|---|---|
+| 0 | None (a rerun) | 0.032 | −0.278 (−0.342 to −0.226) | 4 of 5 | 5 of 5 |
+| N | Each head's score bounded by a logistic function | 0.054 | −0.255 (−0.321 to −0.205) | 4 of 5 | 5 of 5 |
+| K | KL penalty 0.04 towards the fine-tuned model | 0.028 | −0.281 (−0.344 to −0.236) | 4 of 5 | 5 of 5 |
+| R | As N, and the reward model retrained on the policy's own answers after epochs 1 and 2 | 0.010 | −0.299 (−0.361 to −0.245) | 5 of 5 | 5 of 5 |
+
+Arm 0 reproduces round 1 exactly: the same answer to each of the 235 held-out questions. The rule fixed in advance
+calls an arm a repair if no fold collapses to one answer and the interval of its difference from supervised
+fine-tuning lies above −0.10. No arm met it: each collapsed in four or five folds and lost 0.255 to 0.299 in macro
+kappa. By the plan's reading, at this size the learned reward cannot be the only reward.
+
+The check that round 1 lacked worked. After each epoch it compares the policy's answers to the training questions with
+their labels, and it flags a fall of more than 0.05 in mean rubric reward or fewer than three different answers. It
+flagged all 20 runs, 18 of them after the first epoch, and missed no collapse; it raised one false alarm (arm N, one
+fold). Keeping the policy saved before the flag gives a macro kappa of 0.299 to 0.310, but in 18 runs that policy is
+the fine-tuned model itself, so the check prevents the loss without repairing the reward.
+
+**The author's own codes.** Before seeing any repair result, the author coded 100 of the 240 questions with the
+codebook, from a sheet that showed only the title and text. The author and the coders' consensus agree at a macro
+kappa of 0.918 (0.866 to 0.952), from 0.734 for cost to 1.000 for four codes; no code falls below the 0.60 set in
+advance as the line for a reliable label. Against the author's codes on these 100 questions, supervised fine-tuning
+scores 0.285 (0.233 to 0.359), GRPO with the rubric reward 0.345 (0.285 to 0.431) and the four repair arms 0.011 to
+0.052; against the consensus on the same questions they score 0.315, 0.323 and −0.001 to 0.048. Against a human
+reader, these methods come out in the same order.
+
+<sub><b>Methods.</b> Each arm is GRPO from the cached fine-tuned model with the round 1 settings (TRL 1.18.0, LoRA rank 16, 8 generations per prompt, learning rate 1e-4, three epochs, temperature 1.0), changed only as stated. Arm R forms new pairs from 8 answers per training question sampled from the current policy, by the round 1 rule. No label of a held-out question is used in training. Flag: the first epoch at which the mean rubric reward on the training questions is more than 0.05 below the fine-tuned model's, or fewer than three different answers are given. Intervals from 2,000 paired bootstrap resamples of questions; for the author's codes, 2,000 resamples of the 100 questions (1,000 for the models). Results: [`results/llm_post_training/results_round2.json`](results/llm_post_training/results_round2.json) and [`results/llm_post_training/round2_diagnosis.json`](results/llm_post_training/round2_diagnosis.json).</sub>
+
 ## 4. What the results support, and what they do not.
 
 - **A scored list from a simple model is usable.** The top 1% of the logistic regression's scores holds 46.5% of the
@@ -231,12 +276,13 @@ its scale differs by fold.
   intervals are wide. Round 2's paired comparison is narrower and makes a gain of more than about 0.005 in PR-AUC
   from the event sequence unlikely in this log; it says nothing about logs with longer histories. The data come from one store over four and a half months of 2015, with anonymous visitors and
   hashed item ids; early stopping and calibration use one validation week with 159 purchases.
-- **The language-model labels are not human labels.** Kappa is measured against the consensus of two language-model
-  coders. No human coded the questions, so the results show agreement with those coders, not with a human reader.
+- **Most language-model labels are not human labels.** Kappa is measured against the consensus of two language-model
+  coders. The author's codes for 100 of the 240 questions agree with that consensus at 0.918 and leave the order of
+  the methods unchanged, but the other 140 questions have no human label, and the author is a single coder.
 - **One small model, 240 questions.** The comparison of training methods is for a 0.5-billion-parameter model on one
   Apple M3 Ultra, with one run per fold. A larger model, more labeled questions or more pairs may change it.
-- **The reward-model result is one case.** It shows a way a learned reward fails and a check that would have caught
-  it. It does not show that learned rewards fail in general.
+- **The reward-model result is one case.** It shows a way a learned reward fails, three repairs that did not stop it
+  and a labeled check that caught it in every run. It does not show that learned rewards fail in general.
 - **Nothing here is causal.** No action was taken on any prediction, so the results do not show the effect of
   contacting the visitors a model ranks highest.
 
@@ -280,7 +326,7 @@ models run in separate scripts; and descriptive summaries were added afterwards.
 A second round was planned on 2026-12-03 and committed before any of its runs:
 [`design/analysis_plan_a_round2.md`](design/analysis_plan_a_round2.md) (purchase intent, reported in section 1) and
 [`design/analysis_plan_b_round2.md`](design/analysis_plan_b_round2.md) (why the learned reward was gamed, three
-repairs, and human coding of 100 questions). The results of the second plan are not yet in this repository.
+repairs, and human coding of 100 questions; reported in section 3).
 
 ## Data sources and terms
 
@@ -292,8 +338,8 @@ Data are not included in this repository.
 | Questions from [Home Improvement Stack Exchange](https://diy.stackexchange.com), pulled through the Stack Exchange API on 13 November 2026: 898 unique questions matching two tags (`electric-vehicle`, `evse`) or eight search phrases; a seeded sample of 300, of which 60 were used to write the codebook and 240 were coded | 2, 3 | User contributions licensed under CC BY-SA. |
 | Qwen2.5-0.5B, from Hugging Face | 2, 3 | Apache 2.0. |
 
-**The coded sample is not redistributed.** The question texts and the two coders' labels stay outside the
-repository. What is here is the codebook ([`design/codebook.md`](design/codebook.md)), the selection counts
+**The coded sample is not redistributed.** The question texts, the two coders' labels and the author's codes stay
+outside the repository. What is here is the codebook ([`design/codebook.md`](design/codebook.md)), the selection counts
 ([`design/corpus_meta.json`](design/corpus_meta.json)), the coders' agreement by code
 ([`design/coder_agreement.csv`](design/coder_agreement.csv)) and the aggregate results. The two coders are two
 different language models that applied the codebook independently; their kappa by code is 0.73 to 1.00.
@@ -306,9 +352,12 @@ research only. Results are aggregates: no events, visitor ids, question texts or
 ```
 design/               the two analysis plans, their hashes, deviations, the codebook and the coders' agreement
 purchase_intent/      build.py (weekly snapshots), baselines.py (logistic regression, LightGBM),
-                      train.py (GRU, Transformer, test metrics)
+                      train.py (GRU, Transformer, test metrics), curves.py (capture curves),
+                      train_round2.py (round 2 networks)
 llm_post_training/    common.py (prompt, parser, rubric reward), pipeline.py (fine-tuning, candidates and pairs,
-                      reward model, DPO, GRPO), aggregate.py (metrics), output_summary.py (answer counts)
+                      reward model, DPO, GRPO), aggregate.py (metrics), output_summary.py (answer counts),
+                      round2_diagnosis.py, round2.py (repair arms), round2_aggregate.py, round2_human.py
+                      (the author's codes)
 results/              aggregate results of both parts (JSON) and the check of the raw events file
 figures/              Figures 1 to 4 and make_figures.py, which draws them from the result files
 tests/                unit tests (no data needed)
@@ -343,10 +392,23 @@ python aggregate.py
 python output_summary.py
 ```
 
+Round 2 (after round 1, which leaves its cache in `tmp/`): `python purchase_intent/train_round2.py`, then, in
+`llm_post_training/`:
+
+```bash
+python round2_diagnosis.py
+for k in 0 1 2 3 4; do python round2.py --fold $k; done
+python round2_aggregate.py
+AUTHOR_CODES=path/to/author_codes.csv python round2_human.py
+```
+
+`round2_human.py` reads the author's coding sheet (a `doc_id` column and the ten 0/1 codes), which is not
+redistributed.
+
 `python figures/make_figures.py` redraws the figures from the result files.
 
 Run with Python 3.13 on macOS (one Apple M3 Ultra, PyTorch MPS backend). The sequence models take about six minutes;
-the language-model pipeline takes about 50 minutes per fold.
+the language-model pipeline takes about 50 minutes per fold, and the four round 2 arms about 75 minutes per fold.
 
 ## Tests
 

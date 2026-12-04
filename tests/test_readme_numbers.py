@@ -236,3 +236,47 @@ def test_purchase_intent_round2():
     assert f"{R2['info']['pretrain_sequences']:,} visitors" in README
     secondary = [v for v in d.values() if v["role"] == "secondary"]
     assert not any(v["above_zero"] for v in secondary)
+
+
+def test_llm_round2():
+    R = json.load(open(REPO / "results" / "llm_post_training" / "results_round2.json"))
+    D = json.load(open(REPO / "results" / "llm_post_training" / "round2_diagnosis.json"))
+    change = {"0": "None (a rerun)", "N": "Each head's score bounded by a logistic function",
+              "K": "KL penalty 0.04 towards the fine-tuned model",
+              "R": "As N, and the reward model retrained on the policy's own answers after epochs 1 and 2"}
+    for a, d in R["arms"].items():
+        f, c = d["final"], d["check"]
+        has(f"| {a} | {change[a]} | {f3(f['macro_kappa'])} | {ci(f['diff_vs_fine_tuned'])} | "
+            f"{f['folds_with_one_answer']} of 5 | {c['folds_flagged']} of 5 |")
+        assert not f["repaired"] and not f["improves"] and c["misses"] == 0
+    assert R["replication"]["share_of_identical_held_out_answers"] == 1.0
+    lost = [-R["arms"][a]["final"]["diff_vs_fine_tuned"]["observed"] for a in R["arms"]]
+    has(f"lost {f3(min(lost))} to {f3(max(lost))} in macro")
+    runs = [r for d in R["arms"].values() for r in d["check"]["per_fold"].values()]
+    assert len(runs) == 20 and sum(r["flag_epoch"] == 1 for r in runs) == 18
+    assert sum(d["check"]["false_alarms"] for d in R["arms"].values()) == 1
+    stop = [d["stopped_at_flag"]["macro_kappa"] for d in R["arms"].values()]
+    has(f"gives a macro kappa of {f3(min(stop))} to {f3(max(stop))}")
+    col = D["collapsed_answers"].values()
+    rm = [v["reward_model_prefers_collapsed_answer"] for v in col]
+    ru = [v["rubric_prefers_collapsed_answer"] for v in col]
+    has(f"{100 * min(rm):.1f}% to {100 * max(rm):.0f}% of held-out questions; the rubric does so on "
+        f"{100 * min(ru):.1f}% to {100 * max(ru):.1f}%")
+    fmt = [h["format"]["share_of_total_variance"] for h in D["head_scales"].values()]
+    has(f"carries {100 * min(fmt):.0f}% to {100 * max(fmt):.0f}% of the")
+    H = R["part3_human_coding"]
+    av = H["author_vs_consensus"]
+    has(f"kappa of {f3(av['macro_kappa'])} ({f3(av['macro_ci95'][0])} to {f3(av['macro_ci95'][1])})")
+    ks = {c: d["kappa"] for c, d in av["by_code"].items()}
+    has(f"from {f3(min(ks.values()))} for cost to 1.000 for four codes")
+    assert min(ks, key=ks.get) == "COST" and sum(v == 1.0 for v in ks.values()) == 4
+    assert H["codes_not_reliably_labeled"] == [] and H["n_questions"] == 100
+    has(f"at a macro kappa of {f3(av['macro_kappa'])}")
+    M = H["methods"]
+    for m in ("fine_tuned", "grpo_rubric"):
+        has(f"{f3(M[m]['macro_kappa_vs_author'])} ({f3(M[m]['ci95_vs_author'][0])} to {f3(M[m]['ci95_vs_author'][1])})")
+    arms = [M[f"arm_{a}_final"]["macro_kappa_vs_author"] for a in R["arms"]]
+    cons = [M[f"arm_{a}_final"]["macro_kappa_vs_consensus_same_questions"] for a in R["arms"]]
+    has(f"four repair arms {f3(min(arms))} to\n{f3(max(arms))}")
+    has(f"score {f3(M['fine_tuned']['macro_kappa_vs_consensus_same_questions'])}, "
+        f"{f3(M['grpo_rubric']['macro_kappa_vs_consensus_same_questions'])} and {f3(min(cons))} to {f3(max(cons))}")
