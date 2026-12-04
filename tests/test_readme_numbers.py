@@ -7,6 +7,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 README = (REPO / "README.md").read_text()
+FLAT = " ".join(README.split())          # line breaks and spacing do not matter
 A = json.load(open(REPO / "results" / "purchase_intent" / "results.json"))
 BUILD = json.load(open(REPO / "results" / "purchase_intent" / "build_summary.json"))
 CHECK = (REPO / "results" / "purchase_intent" / "data_check.txt").read_text()
@@ -33,7 +34,8 @@ def pct(x, digits=1):
 
 
 def has(text):
-    assert text in README, f"not in README: {text}"
+    text = " ".join(text.split())
+    assert text in FLAT, f"not in README: {text}"
 
 
 def test_purchase_intent_table():
@@ -65,7 +67,11 @@ def test_purchase_intent_text():
     ratio = [v["pred_over_actual"] for v in m.values()]
     has(f"is {min(ratio):.2f} to {max(ratio):.2f}\ntimes the number of purchases")
     has(f"placed {pct(m['logit']['capture_top1pct'])} of buyers in its top 1% of scores")
-    has(f"placed {pct(m['gru']['capture_top1pct'])} and {pct(m['transformer']['capture_top1pct'])}")
+    has(f"the difference in PR-AUC was {signed(m['gru']['pr_auc_diff_vs_lgbm']['observed'])} (95% CI "
+        f"{f3(m['gru']['pr_auc_diff_vs_lgbm']['ci95'][0])} to {f3(m['gru']['pr_auc_diff_vs_lgbm']['ci95'][1])})")
+    has(f"a random ranking has a PR-AUC of about {A['base_rate_test']:.4f}")
+    assert all(not (v["pr_auc_diff_vs_lgbm"]["ci95"][0] > 0 or v["pr_auc_diff_vs_lgbm"]["ci95"][1] < 0)
+               for k, v in m.items() if k != "lgbm")      # "all three intervals against LightGBM include zero"
 
 
 def test_earlier_buyers_split():
@@ -116,8 +122,8 @@ def test_llm_text_and_kappa_by_code():
     has(f"format for {pct(1 - B['methods']['dpo']['valid_rate'])} of questions")
     ev = sft["per_code"]["EV"]
     has(f"(kappa {f3(ev['kappa'])}; the two coders agree with each other at {AGREE['EV']['kappa']})")
-    has(f"code and safety {f3(sft['per_code']['CODE']['kappa'])}, electrical capacity "
-        f"{f3(sft['per_code']['CAPACITY']['kappa'])}")
+    has(f"code and safety ({f3(sft['per_code']['CODE']['kappa'])}) and electrical capacity "
+        f"({f3(sft['per_code']['CAPACITY']['kappa'])})")
     has(f"({f3(sft['per_code']['SHARE']['kappa'])} and\n{f3(sft['per_code']['ROUTE']['kappa'])})")
     rare = [c for c, v in sft["per_code"].items() if v["pos"] <= 23]
     assert len(rare) == 5 and min(sft["per_code"][c]["pos"] for c in rare) == 2
@@ -146,7 +152,7 @@ def test_reward_model_text():
     has(f"does so {pct(t['sft_loglik_acc'])} of the time (difference\n{f3(t['diff'])}, "
         f"{f3(t['diff_ci95'][0])} to {f3(t['diff_ci95'][1])})")
     assert t["works"] is False
-    has(f"Across all {rm['n_test_candidates']:,} held-out candidate answers")
+    has(f"Pooled over the {rm['n_test_candidates']:,} held-out candidate answers")
     has(f"is {rm['spearman_rm']:.2f} for\nthe reward model and {rm['spearman_sft_loglik']:.2f} for the log-likelihood")
     has(f"An\naccuracy of {pct(t['rm_acc'])} on those pairs")
     m = B["methods"]
@@ -260,8 +266,13 @@ def test_llm_round2():
     col = D["collapsed_answers"].values()
     rm = [v["reward_model_prefers_collapsed_answer"] for v in col]
     ru = [v["rubric_prefers_collapsed_answer"] for v in col]
-    has(f"{100 * min(rm):.1f}% to {100 * max(rm):.0f}% of held-out questions; the rubric does so on "
-        f"{100 * min(ru):.1f}% to {100 * max(ru):.1f}%")
+    has(f"{100 * min(rm):.1f}% to {100 * max(rm):.0f}% of questions per fold")
+    has(f"the rubric does so on {100 * min(ru):.1f}% to {100 * max(ru):.1f}%")
+    f0 = D["collapsed_answers"]["0"]
+    n0 = f0["questions_where_fine_tuned_answer_differs"]
+    assert f0["reward_model_prefers_collapsed_answer"] == 1.0
+    has(f"({n0} of {n0} in the first fold)")
+    assert sum(v["share_of_training_questions_with_answer_among_candidates"] == 0 for v in col) == 1
     fmt = [h["format"]["share_of_total_variance"] for h in D["head_scales"].values()]
     has(f"carries {100 * min(fmt):.0f}% to {100 * max(fmt):.0f}% of the")
     H = R["part3_human_coding"]
@@ -277,6 +288,54 @@ def test_llm_round2():
         has(f"{f3(M[m]['macro_kappa_vs_author'])} ({f3(M[m]['ci95_vs_author'][0])} to {f3(M[m]['ci95_vs_author'][1])})")
     arms = [M[f"arm_{a}_final"]["macro_kappa_vs_author"] for a in R["arms"]]
     cons = [M[f"arm_{a}_final"]["macro_kappa_vs_consensus_same_questions"] for a in R["arms"]]
-    has(f"four repair arms {f3(min(arms))} to\n{f3(max(arms))}")
+    has(f"four learned-reward arms of section 3 {f3(min(arms))} to {f3(max(arms))}")
     has(f"score {f3(M['fine_tuned']['macro_kappa_vs_consensus_same_questions'])}, "
         f"{f3(M['grpo_rubric']['macro_kappa_vs_consensus_same_questions'])} and {f3(min(cons))} to {f3(max(cons))}")
+
+
+def test_llm_round2_details():
+    """Statements added with Figures 5 to 7: the check's two conditions, arm R's refreshes, the labels' support."""
+    R = json.load(open(REPO / "results" / "llm_post_training" / "results_round2.json"))
+    D = json.load(open(REPO / "results" / "llm_post_training" / "round2_diagnosis.json"))
+    runs = [r for d in R["arms"].values() for r in d["check"]["per_fold"].values()]
+    first = [r["by_epoch"][r["flag_epoch"] - 1] for r in runs]
+    answers = sum(e["train_distinct_answers"] < 3 for e in first)
+    reward = sum(e["train_mean_rubric_reward"] < r["fine_tuned_train_rubric_reward"] - 0.05 for e, r in zip(first, runs))
+    assert answers == 20
+    has(f"Every first flag met the condition on the number of answers, and {reward} also met the condition on the labeled")
+    assert sum(r["held_out_distinct_answers"] == 1 for r in runs) == 17 and max(r["held_out_distinct_answers"] for r in runs) == 2
+    alarm = [(a, k) for a, d in R["arms"].items() for k, r in d["check"]["per_fold"].items()
+             if abs(r["macro_kappa"] - r["macro_kappa_fine_tuned"]) <= 0.05]
+    assert alarm == [("N", "3")]                     # shown as fold 4
+    has("arm N, fold 4, which ended with two answers")
+    assert R["arms"]["N"]["check"]["per_fold"]["3"]["held_out_distinct_answers"] == 2
+    refresh = [e["refresh"]["new_pairs"] for r in R["arms"]["R"]["check"]["per_fold"].values()
+               for e in r["by_epoch"] if "refresh" in e]
+    has(f"in {sum(n == 0 for n in refresh)} of its {len(refresh)} refreshes the policy's samples gave no new pair")
+    H = R["part3_human_coding"]
+    bc = H["author_vs_consensus"]["by_code"]
+    has(f"(shared property {bc['SHARED']['consensus_positive']}, reduced power {bc['LOWPOWER']['consensus_positive']})")
+    assert bc["SHARED"]["kappa"] == bc["LOWPOWER"]["kappa"] == 1.0
+    low = sorted(c for c, v in bc.items() if v["ci95"][0] < H["reliability_threshold"])
+    assert low == ["COST", "SHARE"]                  # "the intervals for cost and sharing a circuit reach below it"
+    M = H["methods"]
+    for label in ("macro_kappa_vs_author", "macro_kappa_vs_consensus_same_questions"):
+        order = sorted(M, key=lambda m: -M[m][label])
+        finals = [m for m in order if m.endswith("final") or m in ("fine_tuned", "grpo_rubric")]
+        assert set(finals[:2]) == {"fine_tuned", "grpo_rubric"}
+    a, c = "macro_kappa_vs_author", "macro_kappa_vs_consensus_same_questions"
+    assert (M["arm_0_final"][a] < M["arm_R_final"][a]) != (M["arm_0_final"][c] < M["arm_R_final"][c])   # they swap
+    ev = D["ev_questions_only"]
+    has(f"On the {ev['questions']} held-out questions about EV charging, its macro kappa over the nine obstacle codes "
+        f"alone is {f3(ev['sft']['macro_kappa_nine_obstacle_codes'])}, and {f3(ev['grpo']['macro_kappa_nine_obstacle_codes'])}")
+    dpo = D["dpo"]
+    has(f"{dpo['malformed_by_kind']['NONE with other codes']} of its {dpo['malformed']} malformed answers put `NONE`")
+    has(f"{pct(dpo['share_rejected_malformed'])} of the rejected answers were malformed")
+    assert dpo["share_chosen_malformed"] == 0
+
+
+def test_capture_counts_in_figure3():
+    curves = json.load(open(REPO / "results" / "purchase_intent" / "capture_curves.json"))
+    i = curves["shares"].index(0.01)
+    assert round(curves["all"]["logit"][i] * curves["all"]["buyers"]) == 133
+    has(f"ranked among themselves ({curves['never_bought']['buyers']} buyers)")
