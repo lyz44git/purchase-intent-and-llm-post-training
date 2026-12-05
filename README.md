@@ -1,6 +1,9 @@
-# Testing sequence models for purchase prediction and reward training for question coding
+# The heavier method didn't earn its place.
 
 [![tests](https://github.com/lyz44git/customer-intent-and-llm-post-training/actions/workflows/tests.yml/badge.svg)](https://github.com/lyz44git/customer-intent-and-llm-post-training/actions/workflows/tests.yml)
+
+**Does a sequence model beat counts of the same events at predicting purchases, and does training on rewards beat
+supervised fine-tuning at coding customers' questions?**
 
 **Purchase prediction.** On an online store's public event log, a GRU over each visitor's last 64 events did not meet
 the rule fixed in advance against LightGBM on counts of the same events: the difference in PR-AUC was −0.030 (95% CI
