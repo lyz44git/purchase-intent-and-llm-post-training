@@ -297,7 +297,7 @@ number at the right of each fold is the count of distinct answers on its held-ou
 
 <sub><b>Methods.</b> Each arm is GRPO from the cached fine-tuned model with the round 1 settings (TRL 1.18.0, LoRA rank 16, 8 generations per prompt, learning rate 1e-4, three epochs, temperature 1.0), changed only as stated. Arm R forms new pairs from 8 answers per training question sampled from the current policy, by the round 1 rule. No label of a held-out question is used in training. Flag: the first epoch at which the mean rubric reward on the training questions is more than 0.05 below the fine-tuned model's, or fewer than three different answers are given. Intervals from 2,000 paired bootstrap resamples of questions; for the author's codes, 2,000 resamples of the 100 questions (1,000 for the models). Results: [`results/llm_post_training/results_round2.json`](results/llm_post_training/results_round2.json).</sub>
 
-## 4. Interpretation and limitations.
+## 4. The conclusions are limited by sample size, label source and setting.
 
 **What the results support.** At this sample size, neither study found a gain from the heavier method. For purchase
 prediction, a logistic regression on recency and frequency counts ranks visitors well enough to be used: the top 1% of
@@ -328,7 +328,7 @@ These findings are subject to the following limitations.
 - **No causal interpretation.** No action was taken on any prediction, so the results do not identify the effect of
   contacting the visitors a model ranks highest.
 
-## 5. Relation to the literature.
+## 5. The findings are consistent with prior work on simple baselines and reward hacking.
 
 **Simple baselines.** The purchase result is consistent with earlier evidence that heavier models often fail to beat
 simple ones. Several neural recommenders did not beat well-tuned simple baselines when re-run
