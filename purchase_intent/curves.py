@@ -1,7 +1,7 @@
 """Share of buyers among the top-scored test rows, at a grid of shares, for each model: over all test rows and over
 the rows of visitors who had never bought.
 
-Descriptive only; added after the registered analysis (design/deviations.md). Reads the scores written by train.py and
+Descriptive only; added after the planned analysis (design/deviations.md). Reads the scores written by train.py and
 reruns no model. Writes results/purchase_intent/capture_curves.json.
 """
 import json

@@ -1,7 +1,7 @@
 """Describe the answers each method gives on held-out questions: the number of distinct answers and the share of the
 most common one, by fold and pooled.
 
-Descriptive only; added after the registered analysis (design/deviations.md). Reads the cached out-of-fold answers and
+Descriptive only; added after the planned analysis (design/deviations.md). Reads the cached out-of-fold answers and
 reruns no model. Writes results/llm_post_training/output_summary.json.
 """
 from __future__ import annotations

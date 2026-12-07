@@ -1,9 +1,9 @@
 # The heavier method didn't earn its place.
 
-[![tests](https://github.com/lyz44git/customer-intent-and-llm-post-training/actions/workflows/tests.yml/badge.svg)](https://github.com/lyz44git/customer-intent-and-llm-post-training/actions/workflows/tests.yml)
+[![tests](https://github.com/lyz44git/purchase-intent-and-llm-post-training/actions/workflows/tests.yml/badge.svg)](https://github.com/lyz44git/purchase-intent-and-llm-post-training/actions/workflows/tests.yml)
 
 **Does a sequence model beat counts of the same events at predicting purchases, and does training on rewards beat
-supervised fine-tuning at coding customers' questions?**
+supervised fine-tuning at coding homeowners' questions?**
 
 **Purchase prediction.** On an online store's public event log, a GRU over each visitor's last 64 events did not meet
 the rule fixed in advance against LightGBM on counts of the same events: the difference in PR-AUC was −0.030 (95% CI
@@ -123,7 +123,9 @@ the GRU with that LightGBM and was still not met.
 The text task is to code a question the way a researcher would: is it about charging an electric vehicle at home,
 and if so, which obstacles does the asker describe (not enough electrical capacity, sharing an existing circuit, the
 wiring route, code and safety, an older home, shared or rented property, cost, a reduced-power workaround, outdoor
-parking). The 240 questions come from Home Improvement Stack Exchange. Qwen2.5-0.5B reads a question's title and text
+parking). The 240 questions come from Home Improvement Stack Exchange. The codes follow the author's research on
+[home charging and EV ownership](https://github.com/lyz44git/home-charging-and-ev-ownership): they are the obstacles
+askers describe when they try to install a charger. Qwen2.5-0.5B reads a question's title and text
 and writes `NONE` or the codes that apply, for example `EV CAPACITY CODE`. It is scored on 235 held-out questions
 under five-fold cross-validation, against labels on which two language-model coders agree. The primary metric is
 Cohen's kappa averaged over the ten codes (macro kappa).
@@ -347,13 +349,13 @@ pass-or-fail rule. Three rules were set: the sequence model beats LightGBM on PR
 on supervised fine-tuning on macro kappa; the reward model beats the log-likelihood scorer on held-out pairs. None
 was met.
 
-The SHA-256 of each plan was recorded before the runs ([`design/plan_hashes.txt`](design/plan_hashes.txt)). The
-hashes were taken on the working copies. The copies in this repository were edited for publication (one sentence
-about the project's context removed, local folder names replaced by descriptions), so the hashes cannot be checked
-against them. The planned tasks, models, metrics and rules are unchanged.
+Round 1 was planned and run in November 2026 (both plans are dated 2026-11-15, two days after the questions were
+pulled); round 2 followed in December 2026. The round 1 plans were written outside version control, so their timing
+rests on the author's record; the round 2 plans are in the commit history. In the published copies of the round 1
+plans the header line and local folder names were edited; the tasks, models, metrics and rules are unchanged.
 
 A second round was planned on 2026-12-03 and committed before any of its runs, in
-[commit 6924c4c](https://github.com/lyz44git/customer-intent-and-llm-post-training/commit/6924c4c):
+[commit 6924c4c](https://github.com/lyz44git/purchase-intent-and-llm-post-training/commit/6924c4c):
 [`design/analysis_plan_a_round2.md`](design/analysis_plan_a_round2.md) (purchase intent, reported in section 1) and
 [`design/analysis_plan_b_round2.md`](design/analysis_plan_b_round2.md) (why the learned reward was gamed, three
 repairs, and the author's codes for 100 questions; reported in sections 2 and 3). It was written after the round 1
@@ -390,7 +392,7 @@ research only. Results are aggregates: no events, visitor ids, question texts or
 ## Repository layout
 
 ```
-design/               the analysis plans, their hashes, deviations, the codebook and the coders' agreement
+design/               the analysis plans, deviations, the codebook and the coders' agreement
 purchase_intent/      build.py (weekly snapshots), baselines.py (logistic regression, LightGBM),
                       train.py (GRU, Transformer, test metrics), curves.py (capture curves),
                       train_round2.py (round 2 networks)

@@ -1,4 +1,4 @@
-"""Pool out-of-fold outputs and compute the registered metrics. Writes results/llm_post_training/results.json."""
+"""Pool out-of-fold outputs and compute the planned metrics. Writes results/llm_post_training/results.json."""
 from __future__ import annotations
 import json, sys
 from pathlib import Path

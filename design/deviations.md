@@ -1,4 +1,4 @@
-# Deviations from the registered plans
+# Deviations from the pre-specified plans
 
 ## Plan A
 1. Validation used one cutoff (2015-08-10), not two: the purge rule (outcome windows must end before the next split's
@@ -26,7 +26,7 @@
    the flag is reported beside it; it meets the rule's two conditions, but in 18 of the 20 runs it is the fine-tuned
    model itself.
 
-## Added after the registered analyses (descriptive, no rule attached)
+## Added after the planned analyses (descriptive, no rule attached)
 1. `llm_post_training/output_summary.py` counts the distinct answers each method gives on the held-out questions
    (`results/llm_post_training/output_summary.json`). Written on 2026-12-03 from the cached out-of-fold answers; no
    model was rerun.

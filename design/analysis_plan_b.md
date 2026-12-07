@@ -1,8 +1,7 @@
 # Plan B: rubric reward, preference pairs, reward model, DPO and GRPO (written before any run)
 
-> Published copy, edited on 2026-12-03: one sentence about the project's context was removed and local folder
-> names were replaced by descriptions. The task, models, metrics and rules are unchanged. The SHA-256 in
-> [`plan_hashes.txt`](plan_hashes.txt) was recorded on the unedited file.
+> Published copy: the header line and local folder names were edited for publication. The task, models, metrics
+> and rules are unchanged.
 
 Date: 2026-11-15.
 
