@@ -1,4 +1,4 @@
-# The heavier method didn't earn its place.
+# Counting was enough, and the judge was fooled.
 
 [![tests](https://github.com/lyz44git/purchase-intent-and-llm-post-training/actions/workflows/tests.yml/badge.svg)](https://github.com/lyz44git/purchase-intent-and-llm-post-training/actions/workflows/tests.yml)
 
