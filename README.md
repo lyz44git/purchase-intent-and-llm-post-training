@@ -297,48 +297,60 @@ number at the right of each fold is the count of distinct answers on its held-ou
 
 <sub><b>Methods.</b> Each arm is GRPO from the cached fine-tuned model with the round 1 settings (TRL 1.18.0, LoRA rank 16, 8 generations per prompt, learning rate 1e-4, three epochs, temperature 1.0), changed only as stated. Arm R forms new pairs from 8 answers per training question sampled from the current policy, by the round 1 rule. No label of a held-out question is used in training. Flag: the first epoch at which the mean rubric reward on the training questions is more than 0.05 below the fine-tuned model's, or fewer than three different answers are given. Intervals from 2,000 paired bootstrap resamples of questions; for the author's codes, 2,000 resamples of the 100 questions (1,000 for the models). Results: [`results/llm_post_training/results_round2.json`](results/llm_post_training/results_round2.json).</sub>
 
-## 4. What the results support, and what they do not.
+## 4. Interpretation and limitations.
 
-- **A scored list from a simple model is usable.** The top 1% of the logistic regression's scores holds 46.5% of the
-  buyers of the next 14 days, and its predicted probabilities sum to 1.02 times the purchases. Nothing here supports
-  replacing it with a sequence model at this data size.
-- **The purchase comparison is small.** With 286 purchases in the test weeks and 1,616 in training, round 1's
-  intervals are wide. In round 2 the upper end for the GRU branch is +0.005 in PR-AUC; this is one store's log over
-  four and a half months of 2015, with anonymous visitors and hashed item ids, and says nothing about logs with longer
-  histories.
-- **What the intervals cover.** Purchase intervals resample visitors and hold the trained models fixed; the
+**What the results support.** At this sample size, neither study found a gain from the heavier method. For purchase
+prediction, a logistic regression on recency and frequency counts ranks visitors well enough to be used: the top 1% of
+its scores holds 46.5% of the buyers of the next 14 days, and its predicted probabilities sum to 1.02 times the
+purchases. For question coding, no reward-based method improved on supervised fine-tuning under the rule, and a
+learned reward model that was right on 86.0% of held-out pairs still led the policy trained on it to collapse.
+
+These findings are subject to the following limitations.
+
+- **Sample size.** The test weeks hold 286 purchases and the training weeks 1,616, so round 1's intervals are wide.
+  In round 2 the upper end of the interval for the GRU branch is +0.005 in PR-AUC. The language-model comparison
+  rests on 240 questions.
+- **Statistical uncertainty.** The purchase intervals resample visitors and hold the trained models fixed; the
   language-model intervals resample questions and hold each fold's trained model fixed, with one training run per
   fold. Neither includes the variation from retraining. Both rounds use the same test rows and folds, the one
   validation week (159 purchases) serves early stopping and calibration, and the secondary and repair-arm intervals are
   not adjusted for multiple comparisons.
-- **Most language-model labels are not human labels.** Kappa is measured against the consensus of two language-model
-  coders. The author's codes for 100 of the 240 questions agree with that consensus at 0.918 and keep the two leading
-  methods in front, but the other 140 questions have no human label, and the author is a single coder.
-- **One small model, 240 questions.** The comparison of training methods is for a 0.5-billion-parameter model on one
-  Apple M3 Ultra. A larger model, more labeled questions or more pairs may change it.
-- **The reward-model result is one case.** It shows a way a learned reward fails, three repairs that did not stop it,
-  and a check after each epoch that flagged every run. It does not show that learned rewards fail in general.
-- **Nothing here is causal.** No action was taken on any prediction, so the results do not show the effect of
+- **Label validity.** Kappa is measured against the consensus of two language-model coders, not human labels. The
+  author's codes for 100 of the 240 questions agree with that consensus at 0.918 and keep the two leading methods in
+  front, but the other 140 questions have no human label, and the author is a single coder.
+- **External validity.** The purchase data are one store's log over four and a half months of 2015, with anonymous
+  visitors and hashed item ids; the results may not hold for logs with longer histories. The comparison of training
+  methods is for one 0.5-billion-parameter model on one Apple M3 Ultra. A larger model, more labeled questions or
+  more preference pairs may change it.
+- **Scope of the reward-model finding.** Section 3 is a single case. It documents one way a learned reward fails,
+  three repairs that did not stop the failure, and a check after each epoch that flagged every run. It does not show
+  that learned rewards fail in general.
+- **No causal interpretation.** No action was taken on any prediction, so the results do not identify the effect of
   contacting the visitors a model ranks highest.
 
-## 5. Published research reports the same patterns.
+## 5. Relation to the literature.
 
-- **Simple baselines.** Several neural recommenders did not beat well-tuned simple baselines when re-run
-  ([Ferrari Dacrema, Cremonesi, and Jannach 2019](https://doi.org/10.1145/3298689.3347058)), and tree-based models
-  still do better than deep networks on medium-sized tabular data (about 10,000 rows)
-  ([Grinsztajn, Oyallon, and Varoquaux 2022](https://arxiv.org/abs/2207.08815)). Recurrent networks over session
-  events were proposed for recommendation where long user histories are missing
-  ([Hidasi et al. 2015](https://arxiv.org/abs/1511.06939)); section 1 finds no gain from them for purchase
-  prediction on one store's log.
-- **Preference and reward-based training.** DPO trains a language model directly on preference pairs
-  ([Rafailov et al. 2023](https://arxiv.org/abs/2305.18290)); GRPO drops the value model of PPO and estimates the
-  baseline from the scores of a group of answers sampled for the same prompt ([Shao et al. 2024](https://arxiv.org/abs/2402.03300)). Section 2 applies both to
-  a small model and 240 questions.
-- **Reward hacking.** Reward hacking is one of the accident risks set out by
-  [Amodei et al. (2016)](https://arxiv.org/abs/1606.06565), and [Skalse et al. (2022)](https://arxiv.org/abs/2209.13085)
-  define it formally: optimizing an imperfect proxy reward leads to poor performance on the true reward.
-  A policy optimized against a learned reward model can gain on that model while losing on the true reward
-  ([Gao, Schulman, and Hilton 2022](https://arxiv.org/abs/2210.10760)). Section 3 is a small instance.
+**Simple baselines.** The purchase result is consistent with earlier evidence that heavier models often fail to beat
+simple ones. Several neural recommenders did not beat well-tuned simple baselines when re-run
+([Ferrari Dacrema, Cremonesi, and Jannach 2019](https://doi.org/10.1145/3298689.3347058)), and tree-based models
+still do better than deep networks on medium-sized tabular data (about 10,000 rows)
+([Grinsztajn, Oyallon, and Varoquaux 2022](https://arxiv.org/abs/2207.08815)). Recurrent networks over session events
+were proposed for recommendation where long user histories are missing
+([Hidasi et al. 2015](https://arxiv.org/abs/1511.06939)); section 1 finds no gain from them for purchase prediction on
+one store's log.
+
+**Preference and reward-based training.** DPO trains a language model directly on preference pairs
+([Rafailov et al. 2023](https://arxiv.org/abs/2305.18290)). GRPO drops the value model of PPO and estimates the
+baseline from the scores of a group of answers sampled for the same prompt
+([Shao et al. 2024](https://arxiv.org/abs/2402.03300)). Section 2 applies both to a small model and 240 questions, a
+much smaller setting than those in which the methods were introduced.
+
+**Reward hacking.** [Amodei et al. (2016)](https://arxiv.org/abs/1606.06565) list reward hacking among the accident
+risks of learning systems, and [Skalse et al. (2022)](https://arxiv.org/abs/2209.13085) define it formally:
+optimizing an imperfect proxy reward leads to poor performance on the true reward. A policy optimized against a
+learned reward model can gain on that model while losing on the true reward
+([Gao, Schulman, and Hilton 2022](https://arxiv.org/abs/2210.10760)). Section 3 documents a small instance of this
+pattern.
 
 ## Design
 
