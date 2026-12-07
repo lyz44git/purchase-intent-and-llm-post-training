@@ -5,11 +5,11 @@
 **Does a sequence model beat counts of the same events at predicting purchases, and does training on rewards beat
 supervised fine-tuning at coding homeowners' questions?**
 
-**Purchase prediction.** On an online store's public event log, a GRU over each visitor's last 64 events did not meet
-the rule fixed in advance against LightGBM on counts of the same events: the difference in PR-AUC was −0.030 (95% CI
-−0.070 to 0.006). In a second round, adding a GRU branch to a network that already had the counts changed PR-AUC by
-−0.005 (−0.014 to 0.005). The simplest model, a logistic regression on recency and frequency counts, placed 46.5% of
-buyers in its top 1% of scores.
+**Purchase prediction.** On Retailrocket's public event log of an online store, a GRU over each visitor's last 64
+events did not meet the rule fixed in advance against LightGBM on counts of the same events: the difference in PR-AUC
+was −0.030 (95% CI −0.070 to 0.006). In a second round, adding a GRU branch to a network that already had the counts
+changed PR-AUC by −0.005 (−0.014 to 0.005). The simplest model, a logistic regression on recency and frequency counts,
+placed 46.5% of buyers in its top 1% of scores.
 
 **Question coding.** For a small language model that codes questions about charging an electric vehicle at home,
 none of three reward-based methods (DPO, GRPO on a rubric, GRPO on a learned reward model) showed a clear gain over
