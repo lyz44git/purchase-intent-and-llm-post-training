@@ -248,7 +248,7 @@ def test_llm_round2():
     R = json.load(open(REPO / "results" / "llm_post_training" / "results_round2.json"))
     D = json.load(open(REPO / "results" / "llm_post_training" / "round2_diagnosis.json"))
     change = {"0": "None (a rerun)", "N": "Each head's score bounded by a logistic function",
-              "K": "KL penalty 0.04 towards the fine-tuned model",
+              "K": "KL penalty 0.04 toward the fine-tuned model",
               "R": "As N, and the reward model retrained on the policy's own answers after epochs 1 and 2"}
     for a, d in R["arms"].items():
         f, c = d["final"], d["check"]
@@ -302,7 +302,7 @@ def test_llm_round2_details():
     answers = sum(e["train_distinct_answers"] < 3 for e in first)
     reward = sum(e["train_mean_rubric_reward"] < r["fine_tuned_train_rubric_reward"] - 0.05 for e, r in zip(first, runs))
     assert answers == 20
-    has(f"Every first flag met the condition on the number of answers, and {reward} also met the condition on the labeled")
+    has(f"Every first flag met the distinct-answer condition, and {reward} also met the rubric-reward condition")
     assert sum(r["held_out_distinct_answers"] == 1 for r in runs) == 17 and max(r["held_out_distinct_answers"] for r in runs) == 2
     alarm = [(a, k) for a, d in R["arms"].items() for k, r in d["check"]["per_fold"].items()
              if abs(r["macro_kappa"] - r["macro_kappa_fine_tuned"]) <= 0.05]
@@ -326,8 +326,9 @@ def test_llm_round2_details():
     a, c = "macro_kappa_vs_author", "macro_kappa_vs_consensus_same_questions"
     assert (M["arm_0_final"][a] < M["arm_R_final"][a]) != (M["arm_0_final"][c] < M["arm_R_final"][c])   # they swap
     ev = D["ev_questions_only"]
-    has(f"On the {ev['questions']} held-out questions about EV charging, its macro kappa over the nine obstacle codes "
-        f"alone is {f3(ev['sft']['macro_kappa_nine_obstacle_codes'])}, and {f3(ev['grpo']['macro_kappa_nine_obstacle_codes'])}")
+    has(f"On the {ev['questions']} held-out questions about EV charging, macro kappa over the nine obstacle codes "
+        f"alone is {f3(ev['sft']['macro_kappa_nine_obstacle_codes'])} for supervised fine-tuning and "
+        f"{f3(ev['grpo']['macro_kappa_nine_obstacle_codes'])} for GRPO")
     dpo = D["dpo"]
     has(f"{dpo['malformed_by_kind']['NONE with other codes']} of its {dpo['malformed']} malformed answers put `NONE`")
     has(f"{pct(dpo['share_rejected_malformed'])} of the rejected answers were malformed")

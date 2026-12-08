@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/lyz44git/purchase-intent-and-llm-post-training/actions/workflows/tests.yml/badge.svg)](https://github.com/lyz44git/purchase-intent-and-llm-post-training/actions/workflows/tests.yml)
 
-**Does a sequence model beat counts of the same events at predicting purchases, and does training on rewards beat
+**Does a sequence model beat counts of the same events at predicting purchases, and does reward-based training beat
 supervised fine-tuning at coding homeowners' questions?**
 
 **Purchase prediction.** On Retailrocket's public event log of an online store, a GRU over each visitor's last 64
@@ -17,7 +17,7 @@ supervised fine-tuning. Under the learned reward, the model gave the same answer
 five folds. None of three repairs tested in a second round met the repair rule, and a check run after each training
 epoch flagged all 20 runs.
 
-Each round had a written analysis plan, committed before its runs. The repository holds the plans, the deviations
+Each round followed a written analysis plan, set before its runs. The repository holds the plans, the deviations
 from them, the aggregate results, and tests that tie every reported number to the result files.
 
 <img src="figures/figure1.png" alt="Overview: 46.5% of buyers in the logistic regression's top 1%; the GRU's PR-AUC difference from LightGBM and the GRU branch's difference from the counts-only network, with 95% intervals; four of five folds with one answer for every question under GRPO on a learned reward; rubric GRPO's difference from supervised fine-tuning; none of three repairs met the rule." width="100%">
@@ -25,7 +25,7 @@ from them, the aggregate results, and tests that tie every reported number to th
 **Figure 1. Neither study established a gain over its baseline.** *Notes:* PR-AUC is average precision; kappa is
 Cohen's kappa averaged over the ten codes. Intervals are paired 95% bootstrap intervals. Details in sections 1 to 3.
 
-**Scope.** Both data sets are small where it matters: 286 purchases in the test weeks, and 240 coded questions whose
+**Scope.** Both datasets are small where it matters: 286 purchases in the test weeks, and 240 coded questions whose
 labels come from two language-model coders. The author coded 100 of these questions by hand and agrees with the
 coders' consensus at a macro kappa of 0.918. The results show what these methods deliver at that size, not what they
 deliver with far more data or a larger model.
@@ -68,7 +68,7 @@ those rows holds 23.5% to 25.7% of first-time buyers, against 38.5% to 46.5% of 
 (Figure 3).
 
 After Platt scaling on the validation week, the sum of predicted probabilities over the test rows is 1.02 to 1.13
-times the number of purchases. This checks the total, not the calibration among the top-scored rows.
+times the number of purchases. This checks aggregate calibration, not calibration among the top-scored rows.
 
 <sub><b>Methods.</b> Cutoffs are Mondays 00:00 UTC. Train: nine cutoffs from 1 June to 27 July 2015 (2,751,844 rows, 1,616 followed by a purchase). Validation: 10 August (330,402 rows, 159). Test: 24 and 31 August (575,290 rows of 360,276 visitors). A cutoff whose 14-day outcome window would reach into the next split is dropped. Logistic regression: log counts of views, add-to-carts and transactions over 7 days, 28 days and all history, days since the last event and since the last transaction, and a never-bought flag. Sequence models (PyTorch): each event is an event-type embedding, a hashed item embedding (65,536 buckets), the log gap to the next event and the log time to the cutoff; a GRU (hidden size 128) or a two-layer, four-head Transformer encoder (width 128); binary cross-entropy on all positive rows and ten sampled negative rows per positive at each training cutoff, with the intercept corrected for the sampling; early stopping on validation PR-AUC; scores averaged over three seeds. Intervals: 1,000 bootstrap resamples in which each visitor gets one Poisson(1) weight for all of their test rows, the same weights for both models of a comparison. Results: [`results/purchase_intent/results.json`](results/purchase_intent/results.json).</sub>
 
@@ -93,8 +93,7 @@ not be credited to order alone; there was none to credit.
 
 The rule fixed in advance, worded in the plan as whether the order of events adds information beyond the counts, was
 that the 95% interval of PR-AUC with the GRU branch minus PR-AUC without it is above zero. The difference is −0.005 (−0.014 to 0.005). The rule
-was not met. The upper end of the interval is +0.005, about 3% of the counts-only network's PR-AUC; 0.005 was not set
-in advance as a margin. The interval is narrower than round 1's mainly at its lower end, and it compares different
+was not met. The upper end of the interval is +0.005, about 3% of the counts-only network's PR-AUC; 0.005 was not pre-specified as an equivalence margin. The interval is narrower than round 1's mainly at its lower end, and it compares different
 models.
 
 | Network | PR-AUC | ROC-AUC | Buyers in top 1% | Buyers in top 5% | Predicted ÷ actual | PR-AUC, rows with six or more events |
@@ -109,7 +108,7 @@ more events (4.9% of test rows, holding 167 of the 286 buyers), the GRU branch c
 0.007). The Transformer branch changes it by −0.002 (−0.010 to 0.007). Pretraining the GRU branch to predict each
 visitor's next event, on the histories of 300,156 visitors before the validation week, adds +0.006 (−0.002 to 0.015)
 over the same branch without pretraining. While PR-AUC fell slightly with the GRU branch, the share of buyers in the
-top 1% rose from 45.5% to 47.2%; neither metric shows a gain that can be told apart from noise.
+top 1% rose from 45.5% to 47.2%; neither metric shows a gain distinguishable from noise.
 
 The counts-only network also scores above both round 1 baselines, on the same test rows: +0.053 (0.022 to 0.086) over
 LightGBM, which had the same inputs, and +0.022 (−0.004 to 0.043) over the logistic regression. LightGBM's settings
@@ -149,11 +148,9 @@ answer with a broken one rather than right codes with wrong ones. GRPO on the le
 section 3.
 
 The average hides what the fine-tuned model can and cannot do. It decides whether a question is about home EV
-charging almost as the coders do (kappa 0.948; the two coders agree with each other at 0.957). Of the obstacles, it
-codes code and safety (0.704) and electrical capacity (0.567) moderately well, sharing a circuit and the wiring route
+charging almost as the coders do (kappa 0.948; the two coders agree with each other at 0.957). Among the obstacles, it identifies code and safety (0.704) and electrical capacity (0.567) moderately well, sharing a circuit and the wiring route
 weakly (0.361 and 0.359), and the five obstacles with 2 to 23 positive questions hardly at all (0.144 or less). On the
-100 held-out questions about EV charging, its macro kappa over the nine obstacle codes alone is 0.140, and 0.148 for
-GRPO with the rubric reward: the model finds the topic, not the obstacles.
+100 held-out questions about EV charging, macro kappa over the nine obstacle codes alone is 0.140 for supervised fine-tuning and 0.148 for GRPO with the rubric reward: the model finds the topic, not the obstacles.
 
 A mean rubric reward of 0.927 therefore does not mean the codes are right. The rubric gives 0.2 for a well-formed
 answer and 0.3 for the relevance code, and 135 of the 235 questions are not about EV charging, for which the answer
@@ -192,14 +189,12 @@ code and the 100 questions both coded as relevant for the others.
 **How good are the labels?** The author coded 100 of the 240 questions with the codebook, from a sheet that showed
 only the title and text, before seeing any result of the repairs in section 3 (but after the round 1 diagnosis
 described there; [`design/deviations.md`](design/deviations.md)). The author and the coders' consensus agree at a macro
-kappa of 0.918 (0.866 to 0.952), from 0.734 for cost to 1.000 for four codes; no code's estimate falls below the 0.60
-set in advance as the line for a reliable label, though the intervals for cost and sharing a circuit reach below it.
+kappa of 0.918 (0.866 to 0.952), from 0.734 for cost to 1.000 for four codes; no code's estimate falls below the 0.60 threshold fixed in advance for a reliable label, though the intervals for cost and sharing a circuit reach below it.
 Two of the four codes at 1.000 have few positive questions in this sample (shared property 1, reduced power 4), so
 their kappa says little. Against the author's codes on these 100 questions, supervised fine-tuning scores 0.285 (0.233 to 0.359),
 GRPO with the rubric reward 0.345 (0.285 to 0.431) and the four learned-reward arms of section 3 0.011 to 0.052;
 against the consensus on the same questions they score 0.315, 0.323 and −0.001 to 0.048. Under both label sets the
-two leading methods are the same and the learned-reward arms stay far below; the unchanged and refreshed arms swap
-places.
+two leading methods are the same and the learned-reward arms stay far below; the unchanged and refreshed arms (0 and R in section 3) swap places.
 
 <details><summary>The author's codes, by code and by method (Figure 5)</summary>
 
@@ -254,7 +249,7 @@ with labels.
 
 **Figure 6. The two scorers on the policy's most common answer.** *Notes:* Computed from the round 1 outputs without
 any training ([`design/analysis_plan_b_round2.md`](design/analysis_plan_b_round2.md), part 1). Each row counts the
-held-out questions of a fold on which the two answers differ (n); ties count in n only.
+held-out questions of a fold on which the two answers differ (n); a question that a scorer rates equally for both answers counts in n but not as a preference.
 
 <sub><b>Methods.</b> Reward model: Qwen2.5-0.5B with a LoRA rank 8 adapter and three linear heads on the last token of prompt plus answer; a Bradley-Terry loss per head on the pairs whose rubric score for that head differs; three epochs. Its total score uses the rubric's weights. Held-out pairs and candidates come from the same sampling on each fold's held-out questions; pairs of the same question are not independent. Training reward: the mean of the last three logged values of each fold's run is above the mean of the first three by 0.2 to 4.4 on the reward model's scale, which differs by fold (`results.json`). The counts of different answers were added after the planned analysis ([`design/deviations.md`](design/deviations.md)) and are in [`results/llm_post_training/output_summary.json`](results/llm_post_training/output_summary.json); the diagnosis is in [`results/llm_post_training/round2_diagnosis.json`](results/llm_post_training/round2_diagnosis.json).</sub>
 
@@ -271,7 +266,7 @@ and cached models as round 1.
 |---|---|---|---|---|---|
 | 0 | None (a rerun) | 0.032 | −0.278 (−0.342 to −0.226) | 4 of 5 | 5 of 5 |
 | N | Each head's score bounded by a logistic function | 0.054 | −0.255 (−0.321 to −0.205) | 4 of 5 | 5 of 5 |
-| K | KL penalty 0.04 towards the fine-tuned model | 0.028 | −0.281 (−0.344 to −0.236) | 4 of 5 | 5 of 5 |
+| K | KL penalty 0.04 toward the fine-tuned model | 0.028 | −0.281 (−0.344 to −0.236) | 4 of 5 | 5 of 5 |
 | R | As N, and the reward model retrained on the policy's own answers after epochs 1 and 2 | 0.010 | −0.299 (−0.361 to −0.245) | 5 of 5 | 5 of 5 |
 
 Arm 0 reproduces round 1 exactly: the same answer to each of the 235 held-out questions. The rule fixed in advance
@@ -284,8 +279,7 @@ converged. A refresh with more varied candidates was not tested.
 The check that round 1 lacked was run after every epoch. It flags a fall of more than 0.05 in the mean rubric reward on
 the training questions, or fewer than three different answers to them. It flagged all 20 runs, 18 of them after the
 first epoch, and missed no collapse; it raised one false alarm by the plan's definition (arm N, fold 4, which ended
-with two answers and a macro kappa within 0.05 of the fine-tuned model's). Every first flag met the condition on the
-number of answers, and 17 also met the condition on the labeled reward, so the count of answers alone would have
+with two answers and a macro kappa within 0.05 of the fine-tuned model's). Every first flag met the distinct-answer condition, and 17 also met the rubric-reward condition, so the count of answers alone would have
 raised the same flags. The runs were not stopped. Scoring the answers recorded before the first flag gives a macro
 kappa of 0.299 to 0.310, but in 18 runs those are the fine-tuned model's own answers: the check prevents the loss
 without repairing the reward.
@@ -321,7 +315,7 @@ documents one case of a learned reward failing, not how learned rewards behave i
 
 ## 5. Both results have precedents in earlier work.
 
-**Simple baselines.** When published neural recommenders were re-run, several did not beat well-tuned simple
+**Simple baselines.** When published neural recommenders were rerun, several did not beat well-tuned simple
 baselines ([Ferrari Dacrema, Cremonesi, and Jannach 2019](https://doi.org/10.1145/3298689.3347058)), and tree-based
 models still do better than deep networks on medium-sized tabular data
 ([Grinsztajn, Oyallon, and Varoquaux 2022](https://arxiv.org/abs/2207.08815)). Recurrent networks over session events
@@ -361,7 +355,7 @@ their runs in the commit history; the round 1 plans were written before the repo
 Changes from the plans are listed in [`design/deviations.md`](design/deviations.md): validation used one cutoff
 instead of two, because the rule that keeps outcome windows apart removed the other; the baselines and the sequence
 models run in separate scripts; round 2 reused the round 1 caches; the author saw the round 1 diagnosis before coding;
-and descriptive summaries were added afterwards.
+and descriptive summaries were added afterward.
 
 **What can be checked without the data.** The tests run without any data (see Tests). The figures redraw from the
 result files. The purchase results can be rebuilt from the public event log; the language-model results also need the
@@ -384,7 +378,7 @@ outside the repository. What is here is the codebook ([`design/codebook.md`](des
 different language models that applied the codebook independently; their kappa by code is 0.73 to 1.00.
 
 **Use.** This is a non-commercial research project. The data and all derived outputs in this repository are used for
-research only. Results are aggregates: no events, visitor ids, question texts or question ids are included.
+research only. Results are aggregates: no events, visitor IDs, question texts or question IDs are included.
 
 ## Repository layout
 
