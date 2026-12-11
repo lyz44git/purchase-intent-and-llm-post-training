@@ -119,6 +119,12 @@ the GRU with that LightGBM and was still not met.
 
 ## 2. Reward-based post-training did not improve a fine-tuned language model at coding questions.
 
+**Two checks use different references.** On 100 questions, the author's hand codes and the two coders' consensus
+agree at a macro kappa of 0.918. The method comparison on 235 out-of-fold questions is scored against that
+consensus, not against hand codes: macro kappa is 0.310 after supervised fine-tuning and 0.032 after GRPO with a
+learned reward.
+
+
 The text task is to code a question the way a researcher would: is it about charging an electric vehicle at home,
 and if so, which obstacles does the asker describe (not enough electrical capacity, sharing an existing circuit, the
 wiring route, code and safety, an older home, shared or rented property, cost, a reduced-power workaround, outdoor
@@ -211,7 +217,7 @@ questions scored against the consensus (diamond) and against the author (dot).
 
 A reward model is what replaces the rubric when no labels are available at training time. Here it is the same small
 model with three output heads (format, relevance, codes), trained on 2,648 preference pairs between sampled answers
-to the training questions. On 721 held-out pairs it prefers the better answer 86.0% of the time. The fine-tuned
+to the training questions (the total across the five folds). On 721 held-out pairs it prefers the better answer 86.0% of the time. The fine-tuned
 model's own log-likelihood of each answer, which needs no extra training, does so 85.6% of the time (difference
 0.004, −0.029 to 0.035); this does not show the two are equivalent. The rule fixed in advance, an accuracy above that
 baseline with the interval above zero, was not met. Pooled over the 1,361 held-out candidate answers of all five
@@ -281,8 +287,10 @@ the training questions, or fewer than three different answers to them. It flagge
 first epoch, and missed no collapse; it raised one false alarm by the plan's definition (arm N, fold 4, which ended
 with two answers and a macro kappa within 0.05 of the fine-tuned model's). Every first flag met the distinct-answer condition, and 17 also met the rubric-reward condition, so the count of answers alone would have
 raised the same flags. The runs were not stopped. Scoring the answers recorded before the first flag gives a macro
-kappa of 0.299 to 0.310, but in 18 runs those are the fine-tuned model's own answers: the check prevents the loss
-without repairing the reward.
+kappa of 0.299 to 0.310, but in 18 runs those are the fine-tuned model's own answers. This is a
+retrospective comparison of saved answers, not a result of stopping early. Every run was flagged and no healthy run
+was tested, so it does not show how well the check separates a failing run from a healthy one, and it does not
+repair the reward.
 
 <img src="figures/figure7.png" alt="For each of four arms and five folds: whether the check flagged after each of three epochs, and the number of distinct answers on the fold's held-out questions at the end of training." width="100%">
 
